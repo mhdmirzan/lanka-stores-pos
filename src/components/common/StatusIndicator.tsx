@@ -16,14 +16,14 @@ export const StatusIndicator: React.FC<StatusIndicatorProps> = ({
   className = '',
 }) => {
   return (
-    <div className={`inline-flex items-center gap-2 text-xs font-medium ${className}`}>
+    <div className={`inline-flex items-center gap-2.5 text-base font-medium ${className}`}>
       <span className="flex items-center gap-1.5">
         <span
-          className={`w-2 h-2 rounded-full shrink-0 ${
+          className={`w-2.5 h-2.5 rounded-full shrink-0 ${
             isOnline ? 'bg-emerald-500' : 'bg-rose-500'
           }`}
         />
-        <span className={isOnline ? 'text-slate-300' : 'text-rose-400 font-semibold'}>
+        <span className={isOnline ? 'text-emerald-700 font-semibold' : 'text-rose-600 font-semibold'}>
           {isOnline ? 'Online' : 'Offline'}
         </span>
       </span>
@@ -33,7 +33,7 @@ export const StatusIndicator: React.FC<StatusIndicatorProps> = ({
           type="button"
           onClick={onSync}
           disabled={isSyncing}
-          className="px-1.5 py-0.5 rounded text-[11px] font-mono font-medium bg-amber-500/20 text-amber-300 hover:bg-amber-500/30 border border-amber-500/30 transition-colors cursor-pointer"
+          className="!h-9 !min-h-0 px-3 py-0 rounded-md text-base font-mono font-bold bg-amber-100 text-amber-950 hover:bg-amber-200 border border-amber-400 inline-flex items-center transition-colors cursor-pointer whitespace-nowrap"
           title="Click to synchronize pending transactions"
         >
           {isSyncing ? 'Syncing...' : `${pendingCount} pending`}

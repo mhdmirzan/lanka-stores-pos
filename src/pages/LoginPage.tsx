@@ -100,7 +100,7 @@ export default function LoginPage() {
         <ElectronCloseButton />
       </div>
       <div className="login-card !m-6 !p-10 !rounded-lg">
-        <h1 className="text-lg font-bold text-[var(--pos-text)] text-center !mb-7">
+        <h1 className="text-2xl font-bold text-[var(--pos-text)] text-center !mb-7">
           {shopName || 'Your Store'}
         </h1>
 
@@ -112,7 +112,7 @@ export default function LoginPage() {
 
         {licenseNote && !error && (
           <div
-            className={`mb-4 px-3 py-2 rounded border text-[11px] leading-snug ${
+            className={`mb-4 px-3.5 py-2.5 rounded-lg border text-sm leading-snug ${
               licenseNote.includes('expired')
                 ? 'bg-rose-50 border-rose-300 text-rose-900'
                 : licenseNote.includes('expires in')

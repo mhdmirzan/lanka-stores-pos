@@ -4,7 +4,7 @@
  * this adapter routes all frontend requests directly to the Cloudflare Worker REST API.
  */
 
-const BASE_URL = (import.meta.env.VITE_CLOUD_API_URL || '').replace(/\/+$/, '');
+const BASE_URL = (import.meta.env.VITE_CLOUD_API_URL || 'https://lanka-stores-pos-worker.lanka-stores-pos.workers.dev').replace(/\/+$/, '');
 
 const REQUEST_TIMEOUT_MS = 8000;
 

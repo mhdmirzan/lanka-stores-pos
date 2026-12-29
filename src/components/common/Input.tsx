@@ -31,7 +31,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(({
       {label && (
         <label
           htmlFor={inputId}
-          className="block text-xs font-semibold text-slate-700 tracking-wide"
+          className="block text-sm font-semibold text-slate-700 tracking-wide"
         >
           {label}
         </label>
@@ -47,7 +47,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(({
           id={inputId}
           value={value}
           disabled={disabled}
-          className={`w-full min-h-[42px] px-3 py-2 text-sm text-slate-900 bg-white border rounded-lg transition-colors focus:outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600 disabled:bg-slate-100 disabled:text-slate-500 disabled:border-slate-200 ${
+          className={`w-full min-h-[44px] px-3 py-2 text-base text-slate-900 bg-white border rounded-lg transition-colors focus:outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600 disabled:bg-slate-100 disabled:text-slate-500 disabled:border-slate-200 ${
             monospace ? 'font-mono' : ''
           } ${leftIcon ? 'pl-9' : ''} ${rightIcon || (onClear && value) ? 'pr-12' : ''} ${
             error ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500' : 'border-slate-300'

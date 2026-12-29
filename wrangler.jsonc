@@ -1,5 +1,9 @@
 {
-  "name": "lanka-stores-pos",
-  "compatibility_date": "2026-10-01",
-  "pages_build_output_dir": "dist/renderer"
+  // Web UI hosting on Cloudflare Pages is currently disabled (Electron Desktop App only).
+  // Keep the Cloudflare Worker + D1 (`cloudflare/worker/`) deployed for multi-PC sync.
+  // Uncomment below only if you want to host the web version on Cloudflare Pages again:
+  //
+  // "name": "lanka-stores-pos",
+  // "compatibility_date": "2026-10-01",
+  // "pages_build_output_dir": "dist/renderer"
 }

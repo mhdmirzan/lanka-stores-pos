@@ -5,4 +5,4 @@ compatibility_date = "2024-01-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "lanka-stores-pos-d1"
-database_id = "REPLACE_WITH_YOUR_LANKA_STORES_D1_DATABASE_ID"
+database_id = "d0288847-5da7-43f0-8180-8be740f8e468"

@@ -47,7 +47,7 @@ function slNowIsoLike() {
   }).format(new Date());
 }
 
-/** Bills over LKR 10,000 stay in D1; Super Admin sees them, Admin/Cashier do not. */
+/** Bills over LKR 10,000 stay in D1; Super Admin and Admin see all bills, Cashier does not. */
 const HIDDEN_BILL_MIN_EXCLUSIVE = 10000;
 const SQL_VISIBLE_I = `i.total_amount <= ${HIDDEN_BILL_MIN_EXCLUSIVE}`;
 const SQL_VISIBLE = `total_amount <= ${HIDDEN_BILL_MIN_EXCLUSIVE}`;
@@ -60,13 +60,21 @@ function isSuperAdminRole(role) {
   return r === 'SUPER_ADMIN' || r === 'SUPERADMIN';
 }
 
+function isAdminOrSuperRole(role) {
+  const r = String(role || '')
+    .toUpperCase()
+    .trim()
+    .replace(/[\s-]+/g, '_');
+  return r === 'SUPER_ADMIN' || r === 'SUPERADMIN' || r === 'ADMIN';
+}
+
 function isBillVisibleInUi(totalAmount, viewerRole) {
-  if (isSuperAdminRole(viewerRole)) return true;
+  if (isAdminOrSuperRole(viewerRole)) return true;
   return Number(totalAmount || 0) <= HIDDEN_BILL_MIN_EXCLUSIVE;
 }
 
 function shouldHideHighValueBills(viewerRole) {
-  return !isSuperAdminRole(viewerRole);
+  return !isAdminOrSuperRole(viewerRole);
 }
 
 export default {
@@ -772,7 +780,7 @@ async function getInvoices(request, env) {
   const includeAllBills =
     url.searchParams.get('includeAllBills') === '1' ||
     url.searchParams.get('includeAllBills') === 'true' ||
-    isSuperAdminRole(viewerRole);
+    isAdminOrSuperRole(viewerRole);
   const limitRaw = parseInt(url.searchParams.get('limit') || '5000', 10);
   const limit = Number.isFinite(limitRaw) ? Math.min(Math.max(limitRaw, 1), 10000) : 5000;
 

@@ -323,12 +323,12 @@ export default function Layout() {
 
   /** Compact header chips — overrides global button min-height/padding so boxes sit inside the bar */
   const headerToolbarBtn =
-    '!h-8 !min-h-0 !py-0 !px-3 text-xs !font-medium rounded-md bg-white hover:bg-[var(--pos-border)] text-[var(--pos-text)] border border-[var(--pos-border)] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap leading-none box-border';
+    '!h-9 !min-h-0 !py-0 !px-3 text-base !font-medium rounded-md bg-white hover:bg-[var(--pos-border)] text-[var(--pos-text)] border border-[var(--pos-border)] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap leading-none box-border';
 
   return (
     <div className="flex flex-col h-screen w-screen overflow-hidden bg-[var(--pos-bg)] select-none">
       {/* Top Operational Bar (Full Width across all users) */}
-      <header className="h-14 px-4 bg-white border-b border-[var(--pos-border)] flex items-center justify-between shrink-0 select-none text-xs">
+      <header className="h-14 px-4 bg-white border-b border-[var(--pos-border)] flex items-center justify-between shrink-0 select-none text-base">
         {/* Left: Back to Menu / Menu Button & Terminal Context */}
         <div className="flex items-center gap-2.5 min-w-0">
           {!isMenuPage ? (
@@ -344,7 +344,7 @@ export default function Layout() {
           ) : (
             <div className="flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full bg-[var(--pos-accent)] shrink-0" />
-              <span className="font-bold text-[var(--pos-text)] tracking-wider uppercase text-xs">
+              <span className="font-bold text-[var(--pos-text)] tracking-wider uppercase text-base">
                 {shopName || 'Buyra'}
               </span>
             </div>
@@ -556,7 +556,7 @@ export default function Layout() {
           <button
             type="button"
             onClick={handleLogout}
-            className="!h-8 !min-h-0 !py-0 !px-3 text-xs !font-medium rounded-md bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 inline-flex items-center justify-center cursor-pointer transition-colors whitespace-nowrap leading-none box-border"
+            className="!h-9 !min-h-0 !py-0 !px-3 text-base !font-medium rounded-md bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 inline-flex items-center justify-center cursor-pointer transition-colors whitespace-nowrap leading-none box-border"
             title="Sign out of POS terminal"
           >
             Sign Out
@@ -591,20 +591,24 @@ export default function Layout() {
 
       {/* Always-visible access countdown (renewal date managed in Super Admin Settings) */}
       <footer
-        className={`shrink-0 h-8 px-4 border-t flex items-center justify-between gap-3 text-[11px] select-none ${
+        className={`shrink-0 h-8 px-4 border-t grid grid-cols-3 items-center gap-3 text-[11px] select-none ${
           license?.expired || (daysLeft != null && daysLeft <= 7)
             ? 'bg-red-700 border-red-800 text-white'
             : 'bg-blue-900 border-blue-950 text-blue-50'
         }`}
       >
-        <span className="font-medium truncate">
+        <span className="font-medium text-left truncate">
           {license?.expired
-            ? 'Access expired — Admin and Cashier login locked until Super Admin updates the renewal date in Settings'
+            ? 'Access expired — update renewal date in Settings'
             : daysLeft != null
-              ? `Access countdown: ${daysLeft} day${daysLeft === 1 ? '' : 's'} remaining${
-                  license?.expiresAt ? ` · Renews ${slDate(license.expiresAt)}` : ''
-                }`
+              ? `Access countdown: ${daysLeft} day${daysLeft === 1 ? '' : 's'} remaining`
               : 'Access countdown: loading…'}
+        </span>
+        <span className="font-bold tracking-wide text-center truncate">
+          Buyra POS
+        </span>
+        <span className="font-medium text-right truncate">
+          {license?.expiresAt ? `Renews ${slDate(license.expiresAt)}` : ''}
         </span>
       </footer>
 

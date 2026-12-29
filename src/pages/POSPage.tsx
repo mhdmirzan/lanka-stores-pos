@@ -185,8 +185,24 @@ export default function POSPage() {
   /** Draft bill number shown on open bills (8 digits until sale is completed). */
   const [currentBillRef, setCurrentBillRef] = useState<string | null>(null);
 
-  // Parked Sales (Hold / Recall)
-  const [parkedSales, setParkedSales] = useState<ParkedSale[]>([]);
+  // Parked Sales (Hold / Recall) — persisted in localStorage until manually resumed or removed
+  const [parkedSales, setParkedSales] = useState<ParkedSale[]>(() => {
+    try {
+      const raw = localStorage.getItem('pos_parked_sales_v1');
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem('pos_parked_sales_v1', JSON.stringify(parkedSales));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [parkedSales]);
   const [isParkedModalOpen, setIsParkedModalOpen] = useState(false);
 
   // Payment state
@@ -2259,13 +2275,13 @@ export default function POSPage() {
           {/* Bill header */}
           <div className="shrink-0 min-h-[42px] px-3 py-1.5 rounded-lg border border-[var(--pos-border)] bg-white flex items-center gap-2">
             {currentBillRef ? (
-              <span className="text-xs font-mono font-bold text-[var(--pos-text)]">
+              <span className="text-base font-mono font-bold text-[var(--pos-text)]">
                 No. {currentBillRef}
               </span>
             ) : (
-              <span className="text-xs font-mono text-[var(--pos-text-muted)]">No. —</span>
+              <span className="text-base font-mono font-bold text-[var(--pos-text-muted)]">No. —</span>
             )}
-            <span className="ml-auto text-xs px-2 py-0.5 rounded bg-[var(--pos-bg-subtle)] text-[var(--pos-text-muted)] font-mono font-semibold border border-[var(--pos-border)] shrink-0">
+            <span className="ml-auto text-base px-2.5 py-0.5 rounded bg-[var(--pos-bg-subtle)] text-[var(--pos-text)] font-mono font-bold border border-[var(--pos-border)] shrink-0">
               {cart.length} items
             </span>
           </div>
@@ -2373,7 +2389,7 @@ export default function POSPage() {
               <div className="flex flex-col justify-between gap-2 min-w-0 px-0.5">
                 {/* Line 1: Subtotal */}
                 <div className="flex items-center justify-between gap-2 min-w-0">
-                  <span className="text-base font-semibold text-[var(--pos-text-muted)] shrink-0">
+                  <span className="text-base font-semibold text-black shrink-0">
                     Subtotal
                   </span>
                   <span className="font-mono text-base font-bold text-[var(--pos-text)] whitespace-nowrap">
@@ -2383,7 +2399,7 @@ export default function POSPage() {
 
                 {/* Line 2: Discount */}
                 <div className="flex items-center justify-between gap-2 min-w-0">
-                  <span className="text-base font-semibold text-[var(--pos-text-muted)] shrink-0">
+                  <span className="text-base font-semibold text-black shrink-0">
                     Discount
                   </span>
                   <span
@@ -2397,7 +2413,27 @@ export default function POSPage() {
                   </span>
                 </div>
 
-                {/* Line 3: Cash Received + Exact */}
+                {/* Line 3: Balance */}
+                {paymentMethod === 'CASH' && (
+                  <div className="flex items-center justify-between gap-2 min-w-0">
+                    <span className="text-base font-semibold text-black shrink-0">Balance</span>
+                    <span
+                      className={`font-mono text-base font-bold whitespace-nowrap ${
+                        isCashInsufficient
+                          ? 'text-[var(--pos-danger)]'
+                          : 'text-[var(--pos-success)]'
+                      }`}
+                    >
+                      Rs.{' '}
+                      {(isCashInsufficient
+                        ? totalAmount - numCashReceived
+                        : cashChange
+                      ).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                )}
+
+                {/* Line 4: Cash Received + Exact */}
                 {paymentMethod === 'CASH' && (
                   <div className="flex items-stretch gap-1.5 min-w-0">
                     <div className="relative flex-1 min-w-0">
@@ -2442,25 +2478,6 @@ export default function POSPage() {
                     >
                       Exact
                     </Button>
-                  </div>
-                )}
-
-                {/* Line 4: Balance */}
-                {paymentMethod === 'CASH' && (
-                  <div
-                    className={`flex items-center justify-between gap-2 min-w-0 ${isCashInsufficient
-                      ? 'text-[var(--pos-danger)]'
-                      : 'text-[var(--pos-success)]'
-                      }`}
-                  >
-                    <span className="text-base font-semibold shrink-0">Balance</span>
-                    <span className="font-mono text-base font-bold whitespace-nowrap">
-                      Rs.{' '}
-                      {(isCashInsufficient
-                        ? totalAmount - numCashReceived
-                        : cashChange
-                      ).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                    </span>
                   </div>
                 )}
               </div>
@@ -2528,6 +2545,15 @@ export default function POSPage() {
                   >
                     Resume
                   </Button>
+                  <button
+                    type="button"
+                    onClick={() => setParkedSales((prev) => prev.filter((item) => item.id !== p.id))}
+                    className="!h-8 !w-8 !min-h-0 !p-0 rounded-md border border-rose-200 bg-white hover:bg-rose-50 text-rose-600 font-bold text-sm inline-flex items-center justify-center cursor-pointer transition-colors"
+                    title="Remove held bill"
+                    aria-label="Remove held bill"
+                  >
+                    ✕
+                  </button>
                 </div>
               </div>
             ))

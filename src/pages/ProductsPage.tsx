@@ -900,57 +900,60 @@ export default function ProductsPage() {
       </div>
 
       {/* Products Data Table */}
-      <div ref={tableScrollRef} className="pos-card flex-1 overflow-auto">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead align="center">Group #</TableHead>
-              <TableHead>Code</TableHead>
-              <TableHead>Product</TableHead>
-              <TableHead align="center">Unit</TableHead>
-              {withStockMode && <TableHead align="right">Stock</TableHead>}
-              {withStockMode && <TableHead align="right">Min Alert</TableHead>}
-              {isSuperAdmin && <TableHead align="right">Cost</TableHead>}
-              <TableHead align="right">Price</TableHead>
-              <TableHead align="center">Status</TableHead>
-              <TableHead align="right">Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
+      <div ref={tableScrollRef} className="pos-card flex-1 overflow-auto bg-white">
+        <table className="w-full border-collapse">
+          <thead className="sticky top-0 z-10 bg-[var(--pos-bg-subtle)] border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-[var(--pos-text-muted)]">
+            <tr>
+              <th className="py-2 px-3 text-center">Group #</th>
+              <th className="py-2 px-3 text-left">Code</th>
+              <th className="py-2 px-3 text-left">Product</th>
+              <th className="py-2 px-3 text-center">Unit</th>
+              {withStockMode && <th className="py-2 px-3 text-right">Stock</th>}
+              {withStockMode && <th className="py-2 px-3 text-right">Min Alert</th>}
+              {isSuperAdmin && <th className="py-2 px-3 text-right">Cost</th>}
+              <th className="py-2 px-3 text-right">Price</th>
+              <th className="py-2 px-3 text-center">Status</th>
+              <th className="py-2 px-3 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-200">
             {loading ? (
-              <TableRow>
-                <TableCell colSpan={(isSuperAdmin ? 10 : 9) - (withStockMode ? 0 : 2)} className="py-12 text-center text-[var(--pos-text-muted)]">
+              <tr>
+                <td colSpan={(isSuperAdmin ? 10 : 9) - (withStockMode ? 0 : 2)} className="py-12 text-center text-base text-[var(--pos-text-muted)]">
                   Loading stock data...
-                </TableCell>
-              </TableRow>
+                </td>
+              </tr>
             ) : displayedProducts.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={(isSuperAdmin ? 10 : 9) - (withStockMode ? 0 : 2)} className="py-12 text-center">
+              <tr>
+                <td colSpan={(isSuperAdmin ? 10 : 9) - (withStockMode ? 0 : 2)} className="py-12 text-center">
                   <EmptyState
                     title="No products found"
                     description="Try adjusting your search criteria or add a new product."
                   />
-                </TableCell>
-              </TableRow>
+                </td>
+              </tr>
             ) : (
               paginatedProducts.map((p) => {
                 const isLowStock = p.quantity <= p.minimum_quantity;
                 const isKg = (p.unit || '').toUpperCase() === 'KG';
                 const isFocused = focusedProductId === p.id;
                 return (
-                  <TableRow
+                  <tr
                     key={p.id}
                     id={`product-row-${p.id}`}
-                    selected={isFocused}
-                    className={isFocused ? 'ring-1 ring-inset ring-blue-300' : undefined}
+                    className={`transition-colors ${
+                      isFocused
+                        ? 'bg-blue-50/90 ring-1 ring-inset ring-blue-300'
+                        : 'bg-white hover:bg-[var(--pos-bg-subtle)]'
+                    }`}
                   >
-                    <TableCell align="center" monospace className="text-xs font-bold text-[var(--pos-accent)]">
+                    <td className="py-3.5 px-3 text-center font-mono text-base font-bold leading-snug text-[var(--pos-accent)]">
                       {p.group_number || '—'}
-                    </TableCell>
-                    <TableCell monospace className="font-semibold text-xs text-[var(--pos-text)]">
+                    </td>
+                    <td className="py-3.5 px-3 font-mono font-semibold text-base leading-snug text-[var(--pos-text-muted)] whitespace-nowrap">
                       {p.item_code}
-                    </TableCell>
-                    <TableCell className="font-medium text-[var(--pos-text)]">
+                    </td>
+                    <td className="py-3.5 px-3 font-semibold text-base leading-snug text-[var(--pos-text)]">
                       <div className="flex flex-col gap-0.5">
                         <span>{p.item_name}</span>
                         {p.has_multiple_prices && (
@@ -959,7 +962,7 @@ export default function ProductsPage() {
                           </span>
                         )}
                         {withStockMode && p.price_versions && p.price_versions.filter((v) => Number(v.quantity) > 0).length > 0 && (
-                          <div className="text-[10px] font-mono text-[var(--pos-text-muted)] space-y-0.5">
+                          <div className="text-xs font-mono text-[var(--pos-text-muted)] space-y-0.5">
                             {p.price_versions
                               .filter((v) => Number(v.quantity) > 0)
                               .map((v) => (
@@ -973,20 +976,12 @@ export default function ProductsPage() {
                           </div>
                         )}
                       </div>
-                    </TableCell>
-                    <TableCell align="center">
-                      {isKg ? (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
-                          kg
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-blue-50 text-blue-800 border border-blue-200">
-                          pcs
-                        </span>
-                      )}
-                    </TableCell>
+                    </td>
+                    <td className="py-3.5 px-3 text-center font-mono font-semibold text-base leading-snug text-[var(--pos-text)] uppercase">
+                      {isKg ? 'KG' : 'PCS'}
+                    </td>
                     {withStockMode && (
-                      <TableCell align="right" monospace className="text-xs">
+                      <td className="py-3.5 px-3 text-right font-mono text-base leading-snug whitespace-nowrap">
                         {p.quantity == null || Number(p.quantity) === 0 ? (
                           <span className="text-[var(--pos-text-muted)]">—</span>
                         ) : isLowStock ? (
@@ -998,38 +993,39 @@ export default function ProductsPage() {
                             {isKg ? `${Number(p.quantity).toFixed(3)}` : `${Math.floor(p.quantity)}`}
                           </span>
                         )}
-                      </TableCell>
+                      </td>
                     )}
                     {withStockMode && (
-                      <TableCell align="right" monospace className="text-xs text-[var(--pos-text-muted)]">
+                      <td className="py-3.5 px-3 text-right font-mono text-base leading-snug text-[var(--pos-text-muted)] whitespace-nowrap">
                         {isKg ? `${Number(p.minimum_quantity).toFixed(3)}` : `${Math.floor(p.minimum_quantity)}`}
-                      </TableCell>
+                      </td>
                     )}
                     {isSuperAdmin && (
-                      <TableCell align="right" monospace className="text-xs text-[var(--pos-text-muted)]">
+                      <td className="py-3.5 px-3 text-right font-mono text-base leading-snug text-[var(--pos-text-muted)] whitespace-nowrap">
                         {p.cost.toFixed(2)}
-                      </TableCell>
+                      </td>
                     )}
-                    <TableCell align="right" monospace className="text-xs font-semibold text-[var(--pos-text)]">
+                    <td className="py-3.5 px-3 text-right font-mono text-lg font-bold leading-snug text-[var(--pos-text)] whitespace-nowrap">
                       Rs. {p.retail_price.toFixed(2)}
-                    </TableCell>
-                    <TableCell align="center">
+                    </td>
+                    <td className="py-3.5 px-3 text-center">
                       <span
-                        className={`text-[10px] font-semibold uppercase px-2 py-0.5 rounded ${p.is_active
+                        className={`text-xs font-semibold uppercase px-2.5 py-1 rounded ${p.is_active
                           ? 'bg-emerald-50 text-[var(--pos-success)] border border-emerald-200'
                           : 'bg-slate-100 text-[var(--pos-text-muted)] border border-slate-200'
                           }`}
                       >
                         {p.is_active ? 'Active' : 'Inactive'}
                       </span>
-                    </TableCell>
-                    <TableCell align="right">
+                    </td>
+                    <td className="py-2.5 px-3 text-right">
                       <div className="flex items-center justify-end gap-1.5">
                         {canManageProducts && (
                           <>
                             <Button
                               variant="secondary"
                               size="sm"
+                              className="!h-9 !min-h-0 !py-0"
                               onClick={() => openEditModal(p)}
                             >
                               Edit
@@ -1038,6 +1034,7 @@ export default function ProductsPage() {
                               <Button
                                 variant="ghost"
                                 size="sm"
+                                className="!h-9 !min-h-0 !py-0"
                                 onClick={() => openAdjustModal(p)}
                               >
                                 Adjust
@@ -1049,6 +1046,7 @@ export default function ProductsPage() {
                           <Button
                             variant="ghost"
                             size="sm"
+                            className="!h-9 !min-h-0 !py-0"
                             onClick={() => openHistoryModal(p)}
                             title="Audit Trail"
                           >
@@ -1059,7 +1057,7 @@ export default function ProductsPage() {
                           <Button
                             variant="danger"
                             size="sm"
-                            className="text-rose-600 hover:text-white hover:bg-rose-600 border border-rose-200"
+                            className="!h-9 !min-h-0 !py-0 text-rose-600 hover:text-white hover:bg-rose-600 border border-rose-200"
                             onClick={() => setDeletingProduct(p)}
                             title="Delete Product"
                           >
@@ -1067,13 +1065,13 @@ export default function ProductsPage() {
                           </Button>
                         )}
                       </div>
-                    </TableCell>
-                  </TableRow>
+                    </td>
+                  </tr>
                 );
               })
             )}
-          </TableBody>
-        </Table>
+          </tbody>
+        </table>
       </div>
 
       {/* Pagination Bar (max 50 items per page) */}
@@ -1149,10 +1147,19 @@ export default function ProductsPage() {
 
           {/* SECTION 1: PRODUCT INFORMATION */}
           <div>
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--pos-text-muted)] mb-2 border-b border-[var(--pos-border)] pb-1">
+            <h3 className="text-sm font-bold uppercase tracking-wider text-[var(--pos-text-muted)] mb-2.5 border-b border-[var(--pos-border)] pb-1">
               Product Information
             </h3>
             <div className="grid grid-cols-1 gap-3">
+              <Input
+                label="Group #"
+                value={formData.groupNumber}
+                onChange={(e) =>
+                  setFormData((prev) => ({ ...prev, groupNumber: e.target.value.trim() }))
+                }
+                placeholder="e.g. 1"
+                monospace
+              />
               <Input
                 ref={itemCodeInputRef}
                 label={(formData.unit || '').toUpperCase() === 'KG' ? 'Scale Code (Item Code) *' : 'Item Code *'}
@@ -1194,34 +1201,19 @@ export default function ProductsPage() {
                   ) : undefined
                 }
               />
-            </div>
-            <div className="mt-3 grid grid-cols-1 sm:grid-cols-4 gap-3">
-              <div className="sm:col-span-3">
-                <Input
-                  label="Product Name *"
-                  required
-                  value={formData.itemName}
-                  onChange={(e) =>
-                    setFormData((prev) => ({ ...prev, itemName: e.target.value }))
-                  }
-                />
-              </div>
-              <div>
-                <Input
-                  label="Group #"
-                  value={formData.groupNumber}
-                  onChange={(e) =>
-                    setFormData((prev) => ({ ...prev, groupNumber: e.target.value.trim() }))
-                  }
-                  placeholder="e.g. 1"
-                  monospace
-                />
-              </div>
+              <Input
+                label="Product Name *"
+                required
+                value={formData.itemName}
+                onChange={(e) =>
+                  setFormData((prev) => ({ ...prev, itemName: e.target.value }))
+                }
+              />
             </div>
 
             {/* Measurement Unit Selection (Prominent in Section 1) */}
             <div className="mt-3">
-              <label className="block text-xs font-semibold text-slate-700 tracking-wide mb-1.5">
+              <label className="block text-sm font-semibold text-slate-700 tracking-wide mb-1.5">
                 Measurement Unit *
               </label>
               <div className="grid grid-cols-2 gap-3">
@@ -1235,7 +1227,7 @@ export default function ProductsPage() {
                       minimumQuantity: Math.floor(prev.minimumQuantity),
                     }));
                   }}
-                  className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg border text-xs font-bold transition-all cursor-pointer ${(formData.unit || '').toUpperCase() === 'PCS'
+                  className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg border text-base font-semibold transition-all cursor-pointer ${(formData.unit || '').toUpperCase() === 'PCS'
                     ? 'bg-blue-50 border-blue-500 text-blue-800 ring-2 ring-blue-500/20 shadow-xs'
                     : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
                     }`}
@@ -1256,7 +1248,7 @@ export default function ProductsPage() {
                       itemCode: prev.itemCode.trim() || nextCode,
                     }));
                   }}
-                  className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg border text-xs font-bold transition-all cursor-pointer ${(formData.unit || '').toUpperCase() === 'KG'
+                  className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg border text-base font-semibold transition-all cursor-pointer ${(formData.unit || '').toUpperCase() === 'KG'
                     ? 'bg-amber-50 border-amber-500 text-amber-800 ring-2 ring-amber-500/20 shadow-xs'
                     : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
                     }`}
@@ -1266,7 +1258,7 @@ export default function ProductsPage() {
                 </button>
               </div>
               {(formData.unit || '').toUpperCase() === 'KG' && (
-                <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-[11px] leading-relaxed text-amber-900">
+                <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-sm leading-relaxed text-amber-900">
                   <div className="font-bold mb-0.5">Scale barcode (12 digits)</div>
                   <div>
                     Label format: <span className="font-mono font-semibold">AAAAAA</span>
@@ -1282,7 +1274,7 @@ export default function ProductsPage() {
 
           {/* SECTION 2: PRICING */}
           <div className="pt-2">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--pos-text-muted)] mb-2 border-b border-[var(--pos-border)] pb-1">
+            <h3 className="text-sm font-bold uppercase tracking-wider text-[var(--pos-text-muted)] mb-2.5 border-b border-[var(--pos-border)] pb-1">
               Pricing
             </h3>
             <div className={`grid ${isSuperAdmin ? 'grid-cols-2' : 'grid-cols-1'} gap-3`}>
@@ -1619,68 +1611,63 @@ export default function ProductsPage() {
         title="Bulk Import Products (Excel / CSV)"
         size="lg"
       >
-        <div className="space-y-4 text-xs">
-          <div className="p-3 rounded border border-[var(--pos-border)] bg-[var(--pos-bg-subtle)] space-y-2">
+        <div className="space-y-4 text-base">
+          <div className="p-4 rounded-lg border border-[var(--pos-border)] bg-[var(--pos-bg-subtle)] space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-semibold text-[var(--pos-text)]">
                 Upload an Excel (.xlsx / .xls) or CSV (.csv) file
               </span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => downloadImportTemplate('xlsx')}
-                  className="text-[var(--pos-accent)] font-semibold hover:underline cursor-pointer"
-                >
-                  Download Excel Template
-                </button>
-                <span className="text-[var(--pos-text-muted)]">|</span>
-                <button
-                  type="button"
-                  onClick={() => downloadImportTemplate('csv')}
-                  className="text-[var(--pos-accent)] font-semibold hover:underline cursor-pointer"
-                >
-                  Download CSV Template
-                </button>
+              <button
+                type="button"
+                onClick={() => downloadImportTemplate('xlsx')}
+                className="text-[var(--pos-accent)] font-semibold hover:underline cursor-pointer !min-h-0"
+              >
+                Download Excel Template
+              </button>
+            </div>
+            <div className="space-y-1.5">
+              <span className="text-sm font-semibold text-[var(--pos-text-muted)] block">
+                Supported columns (in order):
+              </span>
+              <div className="flex flex-wrap gap-1.5 text-sm font-mono">
+                {[
+                  'group_number',
+                  'item_code',
+                  'item_name',
+                  'unit (PCS/KG)',
+                  'price',
+                  'cost',
+                  'quantity',
+                  'minimum_quantity',
+                ].map((col) => (
+                  <span
+                    key={col}
+                    className="px-2 py-0.5 rounded bg-white border border-[var(--pos-border)] text-[var(--pos-text)]"
+                  >
+                    {col}
+                  </span>
+                ))}
               </div>
             </div>
-            <p className="text-[11px] text-[var(--pos-text-muted)]">
-              Supported columns: <span className="font-mono">group_number</span>,{' '}
-              <span className="font-mono">item_code</span>,{' '}
-              <span className="font-mono">item_name</span>, <span className="font-mono">unit</span> (PCS/KG),{' '}
-              <span className="font-mono">quantity</span>, <span className="font-mono">minimum_quantity</span>,{' '}
-              <span className="font-mono">cost</span>, <span className="font-mono">price</span>.
-            </p>
           </div>
 
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-3">
-              <input
-                ref={importFileInputRef}
-                type="file"
-                accept=".xlsx,.xls,.csv"
-                disabled={isImporting}
-                onChange={handleImportFileSelected}
-                className="text-xs file:mr-3 file:py-1.5 file:px-3 file:rounded file:border file:border-[var(--pos-border)] file:bg-white file:text-xs file:font-semibold file:text-[var(--pos-text)] hover:file:bg-[var(--pos-bg-subtle)] cursor-pointer"
-              />
-              {importFileName && (
-                <span className="text-[11px] font-mono text-[var(--pos-text-muted)] truncate max-w-[200px]">
-                  {importFileName}
-                </span>
-              )}
-            </div>
-            <div className="w-36">
-              <Input
-                label="Default Group # (optional)"
-                value={importDefaultGroup}
-                disabled={isImporting}
-                onChange={(e) => setImportDefaultGroup(e.target.value.trim())}
-                placeholder="e.g. 1"
-                monospace
-              />
-            </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <input
+              ref={importFileInputRef}
+              type="file"
+              accept=".xlsx,.xls,.csv"
+              disabled={isImporting}
+              onChange={handleImportFileSelected}
+              className="text-base file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border file:border-[var(--pos-border)] file:bg-white file:text-base file:font-semibold file:text-[var(--pos-text)] hover:file:bg-[var(--pos-bg-subtle)] cursor-pointer"
+            />
+            {importFileName && (
+              <span className="text-sm font-mono text-[var(--pos-text-muted)] truncate max-w-[260px]">
+                {importFileName}
+              </span>
+            )}
           </div>
 
-          <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded px-2.5 py-1.5">
+          <p className="text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3.5 py-2.5 leading-snug">
             Items whose item code is already available in stock will automatically be skipped and will not be added or modified.
           </p>
 

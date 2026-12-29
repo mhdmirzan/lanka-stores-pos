@@ -327,27 +327,27 @@ export default function UsersPage() {
         )}
       </div>
 
-      <div className="pos-card flex-1 overflow-auto">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Username</TableHead>
-              <TableHead>Role</TableHead>
-              <TableHead align="center">Status</TableHead>
-              <TableHead align="right">Action</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
+      <div className="pos-card flex-1 overflow-auto bg-white">
+        <table className="w-full border-collapse">
+          <thead className="sticky top-0 z-10 bg-[var(--pos-bg-subtle)] border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-[var(--pos-text-muted)]">
+            <tr>
+              <th className="py-2 px-3 text-left">Name</th>
+              <th className="py-2 px-3 text-left">Username</th>
+              <th className="py-2 px-3 text-left">Role</th>
+              <th className="py-2 px-3 text-center">Status</th>
+              <th className="py-2 px-3 text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-200">
             {loading ? (
-              <TableRow>
-                <TableCell colSpan={5} className="py-12 text-center text-[var(--pos-text-muted)]">
+              <tr>
+                <td colSpan={5} className="py-12 text-center text-base text-[var(--pos-text-muted)]">
                   Loading…
-                </TableCell>
-              </TableRow>
+                </td>
+              </tr>
             ) : filteredUsers.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={5} className="py-12 text-center">
+              <tr>
+                <td colSpan={5} className="py-12 text-center">
                   <EmptyState
                     title="No users found"
                     description={
@@ -356,29 +356,29 @@ export default function UsersPage() {
                         : 'No user accounts matched the filter criteria.'
                     }
                   />
-                </TableCell>
-              </TableRow>
+                </td>
+              </tr>
             ) : (
               filteredUsers.map((u) => (
-                <TableRow key={u.id}>
-                  <TableCell className="font-semibold text-xs text-[var(--pos-text)]">
+                <tr key={u.id} className="bg-white hover:bg-[var(--pos-bg-subtle)] transition-colors">
+                  <td className="py-3.5 px-3 font-semibold text-base leading-snug text-[var(--pos-text)]">
                     {u.fullName || u.full_name || u.username}
-                  </TableCell>
-                  <TableCell monospace className="text-xs text-[var(--pos-text-muted)]">
+                  </td>
+                  <td className="py-3.5 px-3 font-mono text-base leading-snug text-[var(--pos-text-muted)]">
                     {u.username}
-                  </TableCell>
-                  <TableCell className="text-xs">
-                    <span className="font-medium text-[var(--pos-text)]">
+                  </td>
+                  <td className="py-3.5 px-3 text-base leading-snug">
+                    <span className="font-semibold text-[var(--pos-text)]">
                       {u.role === 'SUPER_ADMIN'
                         ? 'Super Admin'
                         : u.role === 'ADMIN'
                           ? 'Admin'
                           : 'Cashier'}
                     </span>
-                  </TableCell>
-                  <TableCell align="center">
+                  </td>
+                  <td className="py-3.5 px-3 text-center">
                     <span
-                      className={`text-[10px] font-semibold uppercase px-2 py-0.5 rounded ${
+                      className={`text-xs font-semibold uppercase px-2.5 py-1 rounded ${
                         u.is_active === 1
                           ? 'bg-emerald-50 text-[var(--pos-success)] border border-emerald-200'
                           : 'bg-slate-100 text-[var(--pos-text-muted)] border border-slate-200'
@@ -386,13 +386,24 @@ export default function UsersPage() {
                     >
                       {u.is_active === 1 ? 'Active' : 'Disabled'}
                     </span>
-                  </TableCell>
-                  <TableCell align="right">
+                  </td>
+                  <td className="py-2.5 px-3 text-right">
                     <div className="flex items-center justify-end gap-1.5">
+                      {isSuperAdmin && u.id !== currentUser?.id && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="!h-9 !min-h-0 !py-0"
+                          onClick={() => handleToggleActive(u)}
+                        >
+                          {u.is_active === 1 ? 'Disable' : 'Enable'}
+                        </Button>
+                      )}
                       {canChangePasswordFor(u) && (
                         <Button
                           variant="secondary"
                           size="sm"
+                          className="!h-9 !min-h-0 !py-0"
                           onClick={() => {
                             setPasswordUser(u);
                             setNewPassword('');
@@ -402,24 +413,22 @@ export default function UsersPage() {
                         </Button>
                       )}
                       {isSuperAdmin && (
-                        <>
-                          <Button variant="secondary" size="sm" onClick={() => openEditModal(u)}>
-                            Edit
-                          </Button>
-                          {u.id !== currentUser?.id && (
-                            <Button variant="ghost" size="sm" onClick={() => handleToggleActive(u)}>
-                              {u.is_active === 1 ? 'Disable' : 'Enable'}
-                            </Button>
-                          )}
-                        </>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          className="!h-9 !min-h-0 !py-0"
+                          onClick={() => openEditModal(u)}
+                        >
+                          Edit
+                        </Button>
                       )}
                     </div>
-                  </TableCell>
-                </TableRow>
+                  </td>
+                </tr>
               ))
             )}
-          </TableBody>
-        </Table>
+          </tbody>
+        </table>
       </div>
 
       {isAddModalOpen && isSuperAdmin && (

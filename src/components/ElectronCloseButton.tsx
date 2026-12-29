@@ -54,7 +54,7 @@ export const ElectronCloseButton: React.FC<ElectronCloseButtonProps> = ({ classN
         <button
           type="button"
           onClick={handleMinimize}
-          className="!h-8 !w-8 !min-h-0 !p-0 rounded-md bg-white hover:bg-slate-100 text-slate-600 hover:text-slate-900 border border-slate-200 inline-flex items-center justify-center cursor-pointer transition-colors shrink-0"
+          className="!h-9 !w-9 !min-h-0 !p-0 rounded-md bg-white hover:bg-slate-100 text-slate-600 hover:text-slate-900 border border-slate-200 inline-flex items-center justify-center cursor-pointer transition-colors shrink-0"
           title="Minimize"
           aria-label="Minimize"
         >
@@ -64,7 +64,7 @@ export const ElectronCloseButton: React.FC<ElectronCloseButtonProps> = ({ classN
         <button
           type="button"
           onClick={handleToggleMaximize}
-          className="!h-8 !w-8 !min-h-0 !p-0 rounded-md bg-white hover:bg-slate-100 text-slate-600 hover:text-slate-900 border border-slate-200 inline-flex items-center justify-center cursor-pointer transition-colors shrink-0"
+          className="!h-9 !w-9 !min-h-0 !p-0 rounded-md bg-white hover:bg-slate-100 text-slate-600 hover:text-slate-900 border border-slate-200 inline-flex items-center justify-center cursor-pointer transition-colors shrink-0"
           title={isMaximized ? 'Restore Down' : 'Full Screen'}
           aria-label={isMaximized ? 'Restore Down' : 'Full Screen'}
         >
@@ -78,7 +78,7 @@ export const ElectronCloseButton: React.FC<ElectronCloseButtonProps> = ({ classN
         <button
           type="button"
           onClick={() => setConfirmOpen(true)}
-          className="!h-8 !w-8 !min-h-0 !p-0 rounded-md bg-white hover:bg-rose-600 text-slate-600 hover:text-white border border-slate-200 hover:border-rose-600 inline-flex items-center justify-center cursor-pointer transition-colors shrink-0"
+          className="!h-9 !w-9 !min-h-0 !p-0 rounded-md bg-white hover:bg-rose-600 text-slate-600 hover:text-white border border-slate-200 hover:border-rose-600 inline-flex items-center justify-center cursor-pointer transition-colors shrink-0"
           title="Exit POS"
           aria-label="Exit POS"
         >

@@ -5,7 +5,7 @@ const { initializeDatabase, getDatabase, closeDatabase } = require('../../databa
 const { runMigrations } = require('../../database/migrations/runner');
 const { registerIpcHandlers } = require('../ipc/handlers');
 
-const DEFAULT_CLOUD_API_URL = '';
+const DEFAULT_CLOUD_API_URL = 'https://lanka-stores-pos-worker.lanka-stores-pos.workers.dev';
 
 function writeStartupLog(message) {
   try {

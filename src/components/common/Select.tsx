@@ -29,7 +29,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(({
       {label && (
         <label
           htmlFor={selectId}
-          className="block text-xs font-semibold text-slate-700 tracking-wide"
+          className="block text-sm font-semibold text-slate-700 tracking-wide"
         >
           {label}
         </label>
@@ -38,7 +38,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(({
         <select
           ref={ref}
           id={selectId}
-          className={`w-full min-h-[42px] px-3 py-2 pr-8 text-sm text-slate-900 bg-white border rounded-lg appearance-none cursor-pointer transition-colors focus:outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed ${
+          className={`w-full min-h-[44px] px-3 py-2 pr-8 text-base text-slate-900 bg-white border rounded-lg appearance-none cursor-pointer transition-colors focus:outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed ${
             error ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500' : 'border-slate-300'
           } ${className}`}
           {...props}

@@ -63,14 +63,14 @@ export default function InvoicesPage() {
   const loadInvoices = async () => {
     setLoading(true);
     try {
-      // Admin/Cashier: all admin+cashier bills (hide Super Admin–created). Super Admin: all staff bills.
+      // Super Admin & Admin: show all invoices (no >10,000 or creator hiding). Cashier: hide Super Admin–created.
       const res = await invoiceService.list({
         status: statusFilter || undefined,
         dateFrom: dateFrom || undefined,
         dateTo: dateTo || undefined,
         viewerRole: user?.role,
-        ...(isSuperAdmin
-          ? {}
+        ...(isSuperAdmin || roleUpper === 'ADMIN'
+          ? { includeAllBills: true }
           : { excludeCreatorRoles: ['SUPER_ADMIN', 'SUPERADMIN'] }),
       });
       if (res.success && res.invoices) {
@@ -280,62 +280,58 @@ export default function InvoicesPage() {
       </div>
 
       {/* Invoices Table */}
-      <div className="pos-card flex-1 overflow-auto">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Invoice #</TableHead>
-              <TableHead>Date & Time</TableHead>
-              <TableHead>Cashier</TableHead>
-              <TableHead align="right">Subtotal</TableHead>
-              <TableHead align="right">Total Amount</TableHead>
-              <TableHead align="center">Payment</TableHead>
-              <TableHead align="center">Status</TableHead>
-              <TableHead align="right">Action</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
+      <div className="pos-card flex-1 overflow-auto bg-white">
+        <table className="w-full border-collapse">
+          <thead className="sticky top-0 z-10 bg-[var(--pos-bg-subtle)] border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-[var(--pos-text-muted)]">
+            <tr>
+              <th className="py-2 px-3 text-left">Invoice #</th>
+              <th className="py-2 px-3 text-left">Date & Time</th>
+              <th className="py-2 px-3 text-left">Cashier</th>
+              <th className="py-2 px-3 text-right">Total Amount</th>
+              <th className="py-2 px-3 text-center">Payment</th>
+              <th className="py-2 px-3 text-center">Status</th>
+              <th className="py-2 px-3 text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-200">
             {loading ? (
-              <TableRow>
-                <TableCell colSpan={8} className="py-12 text-center text-[var(--pos-text-muted)]">
+              <tr>
+                <td colSpan={7} className="py-12 text-center text-base text-[var(--pos-text-muted)]">
                   Loading invoices...
-                </TableCell>
-              </TableRow>
+                </td>
+              </tr>
             ) : invoices.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={8} className="py-12 text-center">
+              <tr>
+                <td colSpan={7} className="py-12 text-center">
                   <EmptyState
                     title="No invoices found"
                     description="No sales matched your search or date filter."
                   />
-                </TableCell>
-              </TableRow>
+                </td>
+              </tr>
             ) : (
               paginatedInvoices.map((inv) => (
-                <TableRow key={inv.id}>
-                  <TableCell monospace className="font-semibold text-xs text-[var(--pos-text)]">
+                <tr key={inv.id} className="bg-white hover:bg-[var(--pos-bg-subtle)] transition-colors">
+                  <td className="py-3.5 px-3 font-mono font-semibold text-base leading-snug text-[var(--pos-text)] whitespace-nowrap">
                     {inv.invoice_number}
-                  </TableCell>
-                  <TableCell monospace className="text-xs text-[var(--pos-text-muted)]">
+                  </td>
+                  <td className="py-3.5 px-3 font-mono text-base leading-snug text-[var(--pos-text-muted)] whitespace-nowrap">
                     {slDateTime(inv.created_at)}
-                  </TableCell>
-                  <TableCell className="text-xs text-[var(--pos-text)]">
+                  </td>
+                  <td className="py-3.5 px-3 text-base leading-snug text-[var(--pos-text)]">
                     {cashierDisplayName(inv) || '—'}
-                  </TableCell>
-                  <TableCell align="right" monospace className="text-xs text-[var(--pos-text-muted)]">
-                    {inv.subtotal.toFixed(2)}
-                  </TableCell>
-                  <TableCell align="right" monospace className="text-xs font-bold text-[var(--pos-text)]">
-                    Rs. {inv.total_amount.toFixed(2)}
-                  </TableCell>
-                  <TableCell align="center">
-                    <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded bg-[var(--pos-bg-subtle)] border border-[var(--pos-border)] text-[var(--pos-text)]">
+                  </td>
+                  <td className="py-3.5 px-3 text-right font-mono text-lg font-bold leading-snug text-[var(--pos-text)] whitespace-nowrap">
+                    Rs. {inv.total_amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </td>
+                  <td className="py-3.5 px-3 text-center">
+                    <span className="text-xs font-semibold uppercase px-2.5 py-1 rounded bg-[var(--pos-bg-subtle)] border border-[var(--pos-border)] text-[var(--pos-text)]">
                       {inv.payment_method}
                     </span>
-                  </TableCell>
-                  <TableCell align="center">
+                  </td>
+                  <td className="py-3.5 px-3 text-center">
                     <span
-                      className={`text-[10px] font-semibold uppercase px-2 py-0.5 rounded ${
+                      className={`text-xs font-semibold uppercase px-2.5 py-1 rounded ${
                         inv.status === 'COMPLETED'
                           ? 'bg-emerald-50 text-[var(--pos-success)] border border-emerald-200'
                           : 'bg-rose-50 text-[var(--pos-danger)] border border-rose-200'
@@ -343,12 +339,13 @@ export default function InvoicesPage() {
                     >
                       {inv.status}
                     </span>
-                  </TableCell>
-                  <TableCell align="right">
-                    <div className="flex items-center justify-end gap-1">
+                  </td>
+                  <td className="py-2.5 px-3 text-right">
+                    <div className="flex items-center justify-end gap-1.5">
                       <Button
                         variant="secondary"
                         size="sm"
+                        className="!h-9 !min-h-0 !py-0"
                         onClick={() => handleViewInvoice(inv.id)}
                       >
                         View
@@ -356,6 +353,7 @@ export default function InvoicesPage() {
                       <Button
                         variant="ghost"
                         size="sm"
+                        className="!h-9 !min-h-0 !py-0"
                         onClick={() => handlePrintReceipt(inv)}
                       >
                         Print
@@ -364,18 +362,19 @@ export default function InvoicesPage() {
                         <Button
                           variant="danger"
                           size="sm"
+                          className="!h-9 !min-h-0 !py-0"
                           onClick={() => openCancelModal(inv)}
                         >
                           Cancel
                         </Button>
                       )}
                     </div>
-                  </TableCell>
-                </TableRow>
+                  </td>
+                </tr>
               ))
             )}
-          </TableBody>
-        </Table>
+          </tbody>
+        </table>
       </div>
 
       {/* Pagination Bar (max 50 invoices per page) */}
@@ -442,22 +441,22 @@ export default function InvoicesPage() {
           }
         >
           <div className="space-y-4">
-            <div className="grid grid-cols-3 gap-3 p-3 bg-[var(--pos-bg-subtle)] border border-[var(--pos-border)] rounded text-xs">
+            <div className="grid grid-cols-3 gap-3 p-3.5 bg-[var(--pos-bg-subtle)] border border-[var(--pos-border)] rounded-lg text-base">
               <div>
-                <span className="text-[var(--pos-text-muted)] block">Bill No</span>
-                <span className="font-mono font-semibold text-[var(--pos-text)]">
+                <span className="text-xs font-semibold uppercase text-[var(--pos-text-muted)] block">Bill No</span>
+                <span className="font-mono font-bold text-[var(--pos-text)]">
                   {selectedInvoice.invoice_number}
                 </span>
-                <span className="font-semibold text-[var(--pos-text)] block mt-1">
+                <span className="font-semibold text-sm text-[var(--pos-text)] block mt-1">
                   {cashierDisplayName(selectedInvoice) || '—'}
                 </span>
               </div>
               <div>
-                <span className="text-[var(--pos-text-muted)] block">Payment Method</span>
-                <span className="font-semibold text-[var(--pos-text)]">{selectedInvoice.payment_method}</span>
+                <span className="text-xs font-semibold uppercase text-[var(--pos-text-muted)] block">Payment Method</span>
+                <span className="font-bold text-[var(--pos-text)]">{selectedInvoice.payment_method}</span>
               </div>
               <div>
-                <span className="text-[var(--pos-text-muted)] block">Status</span>
+                <span className="text-xs font-semibold uppercase text-[var(--pos-text-muted)] block">Status</span>
                 <span className={`font-bold ${
                   selectedInvoice.status === 'COMPLETED' ? 'text-[var(--pos-success)]' : 'text-[var(--pos-danger)]'
                 }`}>
@@ -467,56 +466,56 @@ export default function InvoicesPage() {
             </div>
 
             {/* Line Items Table */}
-            <div className="border border-[var(--pos-border)] rounded overflow-hidden">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Product</TableHead>
-                    <TableHead align="right">Price</TableHead>
-                    <TableHead align="center">Qty</TableHead>
-                    <TableHead align="right">Discount</TableHead>
-                    <TableHead align="right">Amount</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
+            <div className="border border-[var(--pos-border)] rounded-lg overflow-hidden bg-white">
+              <table className="w-full border-collapse">
+                <thead className="bg-[var(--pos-bg-subtle)] border-b border-slate-200 text-xs font-bold uppercase tracking-wider text-[var(--pos-text-muted)]">
+                  <tr>
+                    <th className="py-2 px-3 text-left">Product</th>
+                    <th className="py-2 px-3 text-right">Price</th>
+                    <th className="py-2 px-3 text-center">Qty</th>
+                    <th className="py-2 px-3 text-right">Discount</th>
+                    <th className="py-2 px-3 text-right">Amount</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
                   {selectedInvoice.items?.map((item) => (
-                    <TableRow key={item.id}>
-                      <TableCell>
-                        <div className="font-medium text-xs text-[var(--pos-text)]">
+                    <tr key={item.id}>
+                      <td className="py-3 px-3">
+                        <div className="font-semibold text-base text-[var(--pos-text)] leading-snug">
                           {item.item_name}
                         </div>
-                        <div className="text-[10px] text-[var(--pos-text-muted)] font-mono">
+                        <div className="text-xs text-[var(--pos-text-muted)] font-mono">
                           {item.item_code}
                         </div>
-                      </TableCell>
-                      <TableCell align="right" monospace className="text-xs text-[var(--pos-text-muted)]">
+                      </td>
+                      <td className="py-3 px-3 text-right font-mono text-base text-[var(--pos-text-muted)]">
                         {item.unit_price.toFixed(2)}
-                      </TableCell>
-                      <TableCell align="center" monospace className="text-xs font-semibold">
+                      </td>
+                      <td className="py-3 px-3 text-center font-mono text-base font-semibold text-[var(--pos-text)]">
                         {item.quantity}
-                      </TableCell>
-                      <TableCell align="right" monospace className="text-xs text-[var(--pos-text-muted)]">
+                      </td>
+                      <td className="py-3 px-3 text-right font-mono text-base text-[var(--pos-text-muted)]">
                         {item.discount > 0 ? `-${item.discount.toFixed(2)}` : '-'}
-                      </TableCell>
-                      <TableCell align="right" monospace className="text-xs font-bold text-[var(--pos-text)]">
+                      </td>
+                      <td className="py-3 px-3 text-right font-mono text-base font-bold text-[var(--pos-text)]">
                         {item.amount.toFixed(2)}
-                      </TableCell>
-                    </TableRow>
+                      </td>
+                    </tr>
                   ))}
-                </TableBody>
-              </Table>
+                </tbody>
+              </table>
             </div>
 
             {/* Invoice Total */}
-            <div className="p-3 bg-[var(--pos-bg-subtle)] border border-[var(--pos-border)] rounded flex justify-between items-center text-xs">
-              <div className="space-y-0.5 text-[var(--pos-text-muted)]">
-                <div>Subtotal: <span className="font-mono text-[var(--pos-text)]">Rs. {selectedInvoice.subtotal.toFixed(2)}</span></div>
+            <div className="p-3.5 bg-[var(--pos-bg-subtle)] border border-[var(--pos-border)] rounded-lg flex justify-between items-center text-base">
+              <div className="space-y-1 text-[var(--pos-text-muted)]">
+                <div>Subtotal: <span className="font-mono font-semibold text-[var(--pos-text)]">Rs. {selectedInvoice.subtotal.toFixed(2)}</span></div>
                 {selectedInvoice.total_discount > 0 && (
-                  <div>Total Discount: <span className="font-mono text-[var(--pos-danger)]">-Rs. {selectedInvoice.total_discount.toFixed(2)}</span></div>
+                  <div>Total Discount: <span className="font-mono font-semibold text-[var(--pos-danger)]">-Rs. {selectedInvoice.total_discount.toFixed(2)}</span></div>
                 )}
               </div>
               <div className="text-right">
-                <span className="text-[11px] text-[var(--pos-text-muted)] block">Total Payable</span>
+                <span className="text-xs font-semibold uppercase text-[var(--pos-text-muted)] block">Total Payable</span>
                 <PriceDisplay amount={selectedInvoice.total_amount} size="lg" className="font-bold text-[var(--pos-text)]" />
               </div>
             </div>
