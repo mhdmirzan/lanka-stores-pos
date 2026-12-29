@@ -967,7 +967,7 @@ export default function ProductsPage() {
                               .filter((v) => Number(v.quantity) > 0)
                               .map((v) => (
                                 <div key={v.version}>
-                                  {v.version} — Rs. {Number(v.retail_price).toFixed(2)} —{' '}
+                                  {v.version} — Rs. {Math.round(Number(v.retail_price)).toLocaleString('en-US', { maximumFractionDigits: 0 })} —{' '}
                                   {(p.unit || '').toUpperCase() === 'KG'
                                     ? `${Number(v.quantity).toFixed(3)} kg`
                                     : `${Math.floor(v.quantity)} units`}
@@ -1002,11 +1002,11 @@ export default function ProductsPage() {
                     )}
                     {isSuperAdmin && (
                       <td className="py-3.5 px-3 text-right font-mono text-base leading-snug text-[var(--pos-text-muted)] whitespace-nowrap">
-                        {p.cost.toFixed(2)}
+                        {Math.round(p.cost).toLocaleString('en-US', { maximumFractionDigits: 0 })}
                       </td>
                     )}
                     <td className="py-3.5 px-3 text-right font-mono text-lg font-bold leading-snug text-[var(--pos-text)] whitespace-nowrap">
-                      Rs. {p.retail_price.toFixed(2)}
+                      Rs. {Math.round(p.retail_price).toLocaleString('en-US', { maximumFractionDigits: 0 })}
                     </td>
                     <td className="py-3.5 px-3 text-center">
                       <span

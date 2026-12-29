@@ -559,9 +559,12 @@ export default function POSPage() {
     }
 
     const enforcedPriceType: 'RETAIL' | 'WHOLESALE' = isWholesaleApprovedForBill ? 'WHOLESALE' : 'RETAIL';
-    // Trust caller unitPrice (includes selected O/N selling price)
-    const effectiveUnitPrice = unitPrice;
-    const safeDiscount = enforcedPriceType === 'WHOLESALE' ? 0 : Math.max(0, Math.min(effectiveUnitPrice, unitDiscount));
+    // Whole-number unit price & discount (>= .5 rounds up, < .5 rounds down)
+    const effectiveUnitPrice = Math.round(unitPrice);
+    const safeDiscount =
+      enforcedPriceType === 'WHOLESALE'
+        ? 0
+        : Math.round(Math.max(0, Math.min(effectiveUnitPrice, unitDiscount)));
     const availableQty = Number(prod.quantity);
 
     setCart((prevCart) => {
@@ -588,8 +591,9 @@ export default function POSPage() {
           return prevCart;
         }
 
-        const discount = Math.round(safeDiscount * newQty * 100) / 100;
-        const amount = Math.round((effectiveUnitPrice * newQty - discount) * 100) / 100;
+        const lineGross = Math.round(effectiveUnitPrice * newQty);
+        const amount = Math.round((effectiveUnitPrice - safeDiscount) * newQty);
+        const discount = Math.max(0, lineGross - amount);
 
         const updatedItem = {
           ...currentItem,
@@ -616,8 +620,9 @@ export default function POSPage() {
         return prevCart;
       }
 
-      const discount = Math.round(safeDiscount * qty * 100) / 100;
-      const amount = Math.round((effectiveUnitPrice * qty - discount) * 100) / 100;
+      const lineGross = Math.round(effectiveUnitPrice * qty);
+      const amount = Math.round((effectiveUnitPrice - safeDiscount) * qty);
+      const discount = Math.max(0, lineGross - amount);
 
       playSound('scan');
       return [
@@ -654,11 +659,11 @@ export default function POSPage() {
       return;
     }
 
-    const systemPrice = Number(activeProduct.retail_price) || 0;
-    const enteredPrice = Math.max(0, Number(activeRetailPrice) || 0);
+    const systemPrice = Math.round(Number(activeProduct.retail_price) || 0);
+    const enteredPrice = Math.round(Math.max(0, Number(activeRetailPrice) || 0));
     const unitDiscount =
       enteredPrice < systemPrice
-        ? Math.round((systemPrice - enteredPrice) * 100) / 100
+        ? Math.round(systemPrice - enteredPrice)
         : 0;
     const unitPrice = unitDiscount > 0 ? systemPrice : enteredPrice;
 
@@ -1238,12 +1243,12 @@ export default function POSPage() {
     );
   };
 
-  // Calculate cart totals
-  const subtotal = Math.round(cart.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0) * 100) / 100;
-  const totalDiscount = Math.round(cart.reduce((sum, item) => sum + item.discount, 0) * 100) / 100;
-  const totalAmount = Math.max(0, Math.round((subtotal - totalDiscount) * 100) / 100);
+  // Calculate cart totals (all whole numbers)
+  const subtotal = cart.reduce((sum, item) => sum + Math.round(item.unitPrice * item.quantity), 0);
+  const totalDiscount = cart.reduce((sum, item) => sum + Math.round(item.discount), 0);
+  const totalAmount = Math.max(0, subtotal - totalDiscount);
 
-  const numCashReceived = parseFloat(cashReceived) || 0;
+  const numCashReceived = Math.round(parseFloat(cashReceived) || 0);
   const cashChange =
     paymentMethod === 'CASH' && numCashReceived >= totalAmount
       ? numCashReceived - totalAmount
@@ -1733,15 +1738,15 @@ export default function POSPage() {
     priceVersionInput,
   ]);
 
-  // Net price calculation for active product (bill-only editable Price; discount = systemPrice - enteredPrice)
-  const systemUnitPrice = Number(activeProduct?.retail_price) || 0;
-  const enteredUnitPrice = Math.max(0, Number(activeRetailPrice) || 0);
+  // Net price calculation for active product (whole-number rounding: >= .5 up, < .5 down)
+  const systemUnitPrice = Math.round(Number(activeProduct?.retail_price) || 0);
+  const enteredUnitPrice = Math.round(Math.max(0, Number(activeRetailPrice) || 0));
   const autoUnitDiscount =
     activeProduct && enteredUnitPrice < systemUnitPrice
-      ? Math.round((systemUnitPrice - enteredUnitPrice) * 100) / 100
+      ? Math.round(systemUnitPrice - enteredUnitPrice)
       : 0;
   const selectedNetUnitPrice = enteredUnitPrice;
-  const lineItemTotal = Math.round(selectedNetUnitPrice * activeQty * 100) / 100;
+  const lineItemTotal = Math.round(selectedNetUnitPrice * activeQty);
 
   posToolbarHandlersRef.current = {
     holdBill: () => handleHoldSale(),
@@ -2160,7 +2165,7 @@ export default function POSPage() {
                     </div>
                     {autoUnitDiscount > 0 && (
                       <span className="text-[11px] font-mono font-bold text-emerald-800 bg-emerald-100 border border-emerald-200 px-1.5 py-0.5 rounded whitespace-nowrap">
-                        -Rs. {autoUnitDiscount.toFixed(2)}
+                        -Rs. {Math.round(autoUnitDiscount).toLocaleString('en-US', { maximumFractionDigits: 0 })}
                       </span>
                     )}
                   </div>
@@ -2354,14 +2359,14 @@ export default function POSPage() {
                           </span>
                         </td>
 
-                        {/* Quoted Unit Price Display (after per-bill price edit) */}
+                        {/* Quoted Unit Price Display (whole number) */}
                         <td className="py-3 px-3 text-right font-mono text-base font-semibold leading-snug text-[var(--pos-text-muted)] whitespace-nowrap">
-                          Rs. {Math.max(0, item.unitPrice - item.unitDiscount).toFixed(2)}
+                          Rs. {Math.round(Math.max(0, item.unitPrice - item.unitDiscount)).toLocaleString('en-US', { maximumFractionDigits: 0 })}
                         </td>
 
-                        {/* Read-Only Amount Display */}
+                        {/* Read-Only Amount Display (whole number) */}
                         <td className="py-3 px-3 text-right font-mono text-lg font-bold leading-snug text-[var(--pos-text)] whitespace-nowrap">
-                          Rs. {item.amount.toFixed(2)}
+                          Rs. {Math.round(item.amount).toLocaleString('en-US', { maximumFractionDigits: 0 })}
                         </td>
 
                         <td className="py-2.5 px-2 text-center" onClick={(e) => e.stopPropagation()}>
@@ -2393,7 +2398,7 @@ export default function POSPage() {
                     Subtotal
                   </span>
                   <span className="font-mono text-base font-bold text-[var(--pos-text)] whitespace-nowrap">
-                    Rs. {subtotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    Rs. {Math.round(subtotal).toLocaleString('en-US', { maximumFractionDigits: 0 })}
                   </span>
                 </div>
 
@@ -2408,8 +2413,8 @@ export default function POSPage() {
                     }`}
                   >
                     {totalDiscount > 0
-                      ? `-Rs. ${totalDiscount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-                      : 'Rs. 0.00'}
+                      ? `-Rs. ${Math.round(totalDiscount).toLocaleString('en-US', { maximumFractionDigits: 0 })}`
+                      : 'Rs. 0'}
                   </span>
                 </div>
 
@@ -2425,10 +2430,11 @@ export default function POSPage() {
                       }`}
                     >
                       Rs.{' '}
-                      {(isCashInsufficient
-                        ? totalAmount - numCashReceived
-                        : cashChange
-                      ).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      {Math.round(
+                        isCashInsufficient
+                          ? totalAmount - numCashReceived
+                          : cashChange
+                      ).toLocaleString('en-US', { maximumFractionDigits: 0 })}
                     </span>
                   </div>
                 )}

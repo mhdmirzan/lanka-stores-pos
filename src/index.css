@@ -281,7 +281,7 @@ button:active,
     border: none !important;
     background: white !important;
     color: black !important;
-    font-family: "Courier New", Courier, monospace !important;
+    font-family: Arial, Helvetica, "Segoe UI", sans-serif !important;
     overflow: visible !important;
     text-align: left !important;
   }

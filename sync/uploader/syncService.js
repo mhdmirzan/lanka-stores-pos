@@ -83,12 +83,12 @@ class SyncUploaderService {
 
       if (!res.ok) return;
       const json = await res.json();
-      const userList = json.users || [];
-      if (!json.success || !Array.isArray(userList) || userList.length === 0) return;
+      const userList = Array.isArray(json.users) ? json.users : [];
+      if (!json.success) return;
 
-      const findById = this.db.prepare('SELECT id, username, updated_at, version FROM users WHERE id = ?');
+      const findById = this.db.prepare('SELECT id, username, role, updated_at, version FROM users WHERE id = ?');
       const findByName = this.db.prepare(
-        'SELECT id, username, updated_at, version FROM users WHERE LOWER(TRIM(username)) = LOWER(TRIM(?)) LIMIT 1'
+        'SELECT id, username, role, updated_at, version FROM users WHERE LOWER(TRIM(username)) = LOWER(TRIM(?)) LIMIT 1'
       );
       const updateById = this.db.prepare(`
         UPDATE users SET
@@ -115,16 +115,19 @@ class SyncUploaderService {
       );
 
       let syncedCount = 0;
+      const cloudUsernames = new Set();
       const runTx = this.db.transaction(() => {
         for (const u of userList) {
           if (!u?.id || !u?.username || !u?.password_hash) continue;
+          const cleanRole = String(u.role || 'CASHIER').toUpperCase().trim();
           const cleanUsername = String(u.username).trim().toLowerCase();
+          cloudUsernames.add(cleanUsername);
           const row = {
             id: String(u.id),
             username: cleanUsername,
             password_hash: String(u.password_hash),
             full_name: String(u.full_name || cleanUsername),
-            role: String(u.role || 'CASHIER').toUpperCase().trim(),
+            role: cleanRole,
             is_active: u.is_active != null ? (u.is_active ? 1 : 0) : 1,
             created_by: u.created_by || null,
             created_at: u.created_at || new Date().toISOString(),
@@ -138,7 +141,7 @@ class SyncUploaderService {
 
           if (existing) {
             // Only preserve local user if this PC has an unsynced local USER edit queued;
-            // otherwise cloud D1 is authoritative (fixes fresh PC 2 seeded admin/superadmin having newer created_at)
+            // otherwise cloud D1 is authoritative
             if (hasPendingUser.get(existing.id)) continue;
             updateById.run({ ...row, id: existing.id });
             syncedCount += 1;
@@ -152,6 +155,29 @@ class SyncUploaderService {
       });
 
       runTx();
+
+      // Ensure all local accounts (SUPER_ADMIN, ADMIN, CASHIER — including default seeded accounts)
+      // are pushed to Cloudflare D1 if missing there
+      const localAllUsers = this.db
+        .prepare("SELECT id, username FROM users WHERE UPPER(TRIM(role)) IN ('SUPER_ADMIN', 'ADMIN', 'CASHIER')")
+        .all();
+      let queuedMissing = 0;
+      for (const lu of localAllUsers) {
+        const uname = String(lu.username || '').trim().toLowerCase();
+        if (!uname || cloudUsernames.has(uname)) continue;
+        if (hasPendingUser.get(lu.id)) continue;
+        try {
+          const { v4: uuidv4 } = require('uuid');
+          this.db.prepare(
+            `INSERT INTO sync_queue (id, entity_type, entity_id, operation, payload, status, created_at)
+             VALUES (?, 'USER', ?, 'CREATE', ?, 'PENDING', datetime('now'))`
+          ).run(uuidv4(), lu.id, JSON.stringify({ userId: lu.id }));
+          queuedMissing += 1;
+        } catch {}
+      }
+      if (queuedMissing > 0) {
+        this.scheduleImmediateSync();
+      }
       if (syncedCount > 0) {
         console.log(`[Sync] Users pull complete: ${syncedCount} account(s) synced`);
       }

@@ -322,7 +322,7 @@ export default function InvoicesPage() {
                     {cashierDisplayName(inv) || '—'}
                   </td>
                   <td className="py-3.5 px-3 text-right font-mono text-lg font-bold leading-snug text-[var(--pos-text)] whitespace-nowrap">
-                    Rs. {inv.total_amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    Rs. {Math.round(inv.total_amount).toLocaleString('en-US', { maximumFractionDigits: 0 })}
                   </td>
                   <td className="py-3.5 px-3 text-center">
                     <span className="text-xs font-semibold uppercase px-2.5 py-1 rounded bg-[var(--pos-bg-subtle)] border border-[var(--pos-border)] text-[var(--pos-text)]">
@@ -489,16 +489,16 @@ export default function InvoicesPage() {
                         </div>
                       </td>
                       <td className="py-3 px-3 text-right font-mono text-base text-[var(--pos-text-muted)]">
-                        {item.unit_price.toFixed(2)}
+                        {Math.round(item.unit_price).toLocaleString('en-US', { maximumFractionDigits: 0 })}
                       </td>
                       <td className="py-3 px-3 text-center font-mono text-base font-semibold text-[var(--pos-text)]">
                         {item.quantity}
                       </td>
                       <td className="py-3 px-3 text-right font-mono text-base text-[var(--pos-text-muted)]">
-                        {item.discount > 0 ? `-${item.discount.toFixed(2)}` : '-'}
+                        {item.discount > 0 ? `-${Math.round(item.discount).toLocaleString('en-US', { maximumFractionDigits: 0 })}` : '-'}
                       </td>
                       <td className="py-3 px-3 text-right font-mono text-base font-bold text-[var(--pos-text)]">
-                        {item.amount.toFixed(2)}
+                        {Math.round(item.amount).toLocaleString('en-US', { maximumFractionDigits: 0 })}
                       </td>
                     </tr>
                   ))}
@@ -509,9 +509,9 @@ export default function InvoicesPage() {
             {/* Invoice Total */}
             <div className="p-3.5 bg-[var(--pos-bg-subtle)] border border-[var(--pos-border)] rounded-lg flex justify-between items-center text-base">
               <div className="space-y-1 text-[var(--pos-text-muted)]">
-                <div>Subtotal: <span className="font-mono font-semibold text-[var(--pos-text)]">Rs. {selectedInvoice.subtotal.toFixed(2)}</span></div>
+                <div>Subtotal: <span className="font-mono font-semibold text-[var(--pos-text)]">Rs. {Math.round(selectedInvoice.subtotal).toLocaleString('en-US', { maximumFractionDigits: 0 })}</span></div>
                 {selectedInvoice.total_discount > 0 && (
-                  <div>Total Discount: <span className="font-mono font-semibold text-[var(--pos-danger)]">-Rs. {selectedInvoice.total_discount.toFixed(2)}</span></div>
+                  <div>Total Discount: <span className="font-mono font-semibold text-[var(--pos-danger)]">-Rs. {Math.round(selectedInvoice.total_discount).toLocaleString('en-US', { maximumFractionDigits: 0 })}</span></div>
                 )}
               </div>
               <div className="text-right">

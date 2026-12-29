@@ -1554,7 +1554,7 @@ async function handleSync(request, env) {
       }
       processedCount++;
     }
-    // E. SYNC USER ACCOUNT (shares accounts & bcrypt password hashes across all PCs)
+    // E. SYNC USER ACCOUNT (shares SUPER_ADMIN, ADMIN & CASHIER accounts & bcrypt password hashes across all PCs)
     if (entityType === 'USER' && data) {
       const u = data.user || data;
       if (u && u.id && u.username && u.password_hash) {

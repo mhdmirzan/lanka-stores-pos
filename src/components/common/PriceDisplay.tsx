@@ -15,9 +15,8 @@ export const PriceDisplay: React.FC<PriceDisplayProps> = ({
   negative = false,
   className = '',
 }) => {
-  const formatted = Math.abs(amount).toLocaleString('en-LK', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
+  const formatted = Math.round(Math.abs(amount)).toLocaleString('en-US', {
+    maximumFractionDigits: 0,
   });
 
   const sizeClasses = {

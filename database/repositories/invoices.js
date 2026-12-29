@@ -156,14 +156,19 @@ class InvoiceRepository {
           throw new Error(`Insufficient stock for ${product.item_name}. Available: ${product.quantity}`);
         }
 
-        const unitPrice = (item.unitPrice !== undefined && item.unitPrice !== null)
-          ? Number(item.unitPrice)
-          : (versionRow ? versionRow.retail_price : product.retail_price);
-        const unitDiscount = (item.unitDiscount !== undefined && item.unitDiscount !== null)
-          ? Number(item.unitDiscount)
-          : (versionRow ? (versionRow.retail_discount || 0) : (product.retail_discount || 0));
-        const discount = Math.round(unitDiscount * item.quantity * 100) / 100;
-        const amount = Math.round(((unitPrice * item.quantity) - discount) * 100) / 100;
+        const unitPrice = Math.round(
+          (item.unitPrice !== undefined && item.unitPrice !== null)
+            ? Number(item.unitPrice)
+            : (versionRow ? versionRow.retail_price : product.retail_price)
+        );
+        const unitDiscount = Math.round(
+          (item.unitDiscount !== undefined && item.unitDiscount !== null)
+            ? Number(item.unitDiscount)
+            : (versionRow ? (versionRow.retail_discount || 0) : (product.retail_discount || 0))
+        );
+        const lineGross = Math.round(unitPrice * item.quantity);
+        const amount = Math.round((unitPrice - unitDiscount) * item.quantity);
+        const discount = Math.max(0, lineGross - amount);
 
         validatedItems.push({
           ...item,
@@ -177,18 +182,19 @@ class InvoiceRepository {
         });
       }
 
-      // 2. Calculate totals
-      const subtotal = Math.round(validatedItems.reduce((sum, item) => sum + (item.unitPrice * item.quantity), 0) * 100) / 100;
-      const totalDiscount = Math.round(validatedItems.reduce((sum, item) => sum + item.discount, 0) * 100) / 100;
-      const totalAmount = Math.max(0, Math.round((subtotal - totalDiscount) * 100) / 100);
+      // 2. Calculate totals (all whole numbers)
+      const subtotal = validatedItems.reduce((sum, item) => sum + Math.round(item.unitPrice * item.quantity), 0);
+      const totalDiscount = validatedItems.reduce((sum, item) => sum + Math.round(item.discount), 0);
+      const totalAmount = Math.max(0, subtotal - totalDiscount);
 
       // 3. Calculate cash change
       let cashChange = null;
       if (paymentMethod === 'CASH') {
-        if (!cashReceived || cashReceived < totalAmount) {
+        const roundedCashReceived = Math.round(Number(cashReceived) || 0);
+        if (!roundedCashReceived || roundedCashReceived < totalAmount) {
           throw new Error('Insufficient cash received.');
         }
-        cashChange = Math.round((cashReceived - totalAmount) * 100) / 100;
+        cashChange = roundedCashReceived - totalAmount;
       }
 
       // 4. Create invoice

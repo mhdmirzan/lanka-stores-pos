@@ -10,9 +10,12 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const { BrowserWindow } = require('electron');
+const { BrowserWindow, screen } = require('electron');
 
 const WINDOW_W = 306; // ~81mm at 96dpi
+const MAX_WINDOW_H = 3800; // max offscreen window height in px
+const PAGE_W_MICRONS = 80000; // 80mm thermal roll width
+const PAGE_H_LONG_MICRONS = 297000; // 297mm max slice height
 const FALLBACK_DEVICE_NAMES = ['XP-80C', 'XP-80', 'XP80C'];
 
 function log(...args) {
@@ -124,7 +127,7 @@ function buildPrintHtml(receiptBody) {
       margin: 0; padding: 0; width: 80mm; max-width: 80mm;
       height: auto !important; min-height: 0 !important;
       background: #fff; color: #000;
-      font-family: Arial, Helvetica, "Segoe UI", sans-serif;
+      font-family: Arial, Helvetica, "Segoe UI", sans-serif !important;
       font-size: 12.5px; line-height: 1.25; font-weight: 600;
       -webkit-print-color-adjust: exact; print-color-adjust: exact;
       overflow: visible !important;
@@ -187,7 +190,7 @@ function buildPrintHtml(receiptBody) {
       margin-top: 4px !important; font-size: 12.5px !important; font-weight: 600 !important; line-height: 1.45 !important;
     }
     .rcpt-item-vals .c, .rcpt-item-vals > span {
-      display: table-cell !important; width: 25% !important; text-align: right !important;
+      display: table-cell !important; width: 33.33% !important; text-align: right !important;
       white-space: nowrap !important; overflow: visible !important; font-variant-numeric: tabular-nums !important;
       padding-left: 1.5mm !important;
     }
@@ -398,7 +401,7 @@ async function printReceipt(senderWebContents, { html, allowDialog = true } = {}
         timeoutMs: 90000,
         opts: {
           silent: true,
-          printBackground: false,
+          printBackground: true,
           deviceName,
           margins: { marginType: 'none' },
           pagesPerSheet: 1,
@@ -415,7 +418,7 @@ async function printReceipt(senderWebContents, { html, allowDialog = true } = {}
         timeoutMs: 60000,
         opts: {
           silent: true,
-          printBackground: false,
+          printBackground: true,
           deviceName,
           margins: { marginType: 'none' },
           copies: 1,
@@ -430,7 +433,7 @@ async function printReceipt(senderWebContents, { html, allowDialog = true } = {}
       timeoutMs: 45000,
       opts: {
         silent: true,
-        printBackground: false,
+        printBackground: true,
         margins: { marginType: 'none' },
         copies: 1,
         usePrinterDefaultPageSize: true,
@@ -443,7 +446,7 @@ async function printReceipt(senderWebContents, { html, allowDialog = true } = {}
         timeoutMs: 180000,
         opts: {
           silent: false,
-          printBackground: false,
+          printBackground: true,
           margins: { marginType: 'none' },
           copies: 1,
           usePrinterDefaultPageSize: true,
