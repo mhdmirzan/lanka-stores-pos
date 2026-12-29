@@ -1,0 +1,8 @@
+name = "lanka-stores-pos-worker"
+main = "src/index.js"
+compatibility_date = "2024-01-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "lanka-stores-pos-d1"
+database_id = "REPLACE_WITH_YOUR_LANKA_STORES_D1_DATABASE_ID"

@@ -1,0 +1,48 @@
+appId: com.lankastores.pos
+productName: Lanka Stores POS
+copyright: Copyright © 2026 Lanka Stores
+
+directories:
+  output: C:/Users/moham/AppData/Local/Temp/lanka-stores-dist
+  buildResources: build
+
+files:
+  - dist/renderer/**/*
+  - electron/**/*
+  - database/**/*
+  - sync/**/*
+  - package.json
+  - .env
+
+extraResources:
+  - from: .env
+    to: .env
+
+# better-sqlite3 ships N-API prebuilds — skip node-gyp (no VS Build Tools required)
+npmRebuild: false
+
+asar: true
+# Entire better-sqlite3 must live outside asar so prebuilds load reliably on other PCs
+asarUnpack:
+  - "**/node_modules/better-sqlite3/**"
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+  artifactName: ${productName}-${version}-${os}-${arch}.${ext}
+
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Lanka Stores POS
+  deleteAppDataOnUninstall: false
+
+portable:
+  artifactName: ${productName}-${version}-portable.${ext}

@@ -1,0 +1,26 @@
+group_number,item_code,item_name,unit,quantity,minimum_quantity,cost,price
+1,000001,White Nadu Rice,KG,100,10,195,220
+1,000002,Red Nadu Rice,KG,80,10,200,230
+1,000003,Samba Rice,KG,75,10,215,245
+1,000004,Keeri Samba Rice,KG,60,10,240,270
+1,RICE-5KG,Basmati Rice 5kg Pack,PCS,25,5,1850,2150
+2,000011,Mysore Dhal (Red),KG,65,10,290,340
+2,000012,Green Gram (Mung),KG,40,5,720,820
+2,000013,Chickpeas (Kadala),KG,45,5,480,560
+2,000014,White Cowpea,KG,35,5,520,600
+2,DHAL-500,Mysore Dhal 500g Pack,PCS,50,10,155,185
+3,000021,White Sugar,KG,90,15,225,260
+3,000022,Brown Sugar,KG,50,10,260,300
+3,000023,Wheat Flour,KG,70,10,170,205
+3,FLR-RED1,Red Rice Flour 1kg,PCS,40,5,240,290
+3,FLR-KUR4,Kurakkan Flour 400g,PCS,30,5,280,340
+4,TEA-200,Ceylon BOPF Tea 200g,PCS,60,10,340,420
+4,TEA-500,Ceylon BOPF Tea 500g,PCS,35,5,820,980
+4,MLK-400,Full Cream Milk Powder 400g,PCS,45,8,920,1080
+4,COF-100,Instant Coffee 100g,PCS,30,5,680,790
+4,MLO-400,Milo Activ-Go 400g,PCS,40,6,850,990
+5,OIL-1L,Pure Coconut Oil 1L,PCS,50,8,620,740
+5,SPC-CHL,Chili Powder 250g,PCS,55,10,310,380
+5,SPC-TRM,Turmeric Powder 100g,PCS,60,10,190,240
+5,SPC-CRY,Roasted Curry Powder 250g,PCS,45,8,270,330
+5,SLT-400,Iodized Table Salt 400g,PCS,100,15,75,100
