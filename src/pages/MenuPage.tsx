@@ -59,6 +59,17 @@ const menuItems: MenuItem[] = [
       </svg>
     ),
   },
+  {
+    title: 'Customers',
+    subtitle: 'Regular customers, credit accounts & credit repayments',
+    path: '/customers',
+    roles: ['SUPER_ADMIN', 'ADMIN'],
+    icon: (
+      <svg className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+      </svg>
+    ),
+  },
   /* Temporarily hidden: Sales Returns & Reports & Analytics
   {
     title: 'Sales Returns',
@@ -134,8 +145,8 @@ export default function MenuPage() {
         </div>
       </div>
 
-      {/* Single-row square boxes */}
-      <div className="max-w-6xl w-full mx-auto flex flex-wrap justify-center gap-5">
+      {/* 2 rows × 3 columns square boxes */}
+      <div className="w-fit mx-auto grid grid-cols-1 sm:grid-cols-3 gap-5">
         {accessibleItems.map((item) => (
           <button
             key={item.path}

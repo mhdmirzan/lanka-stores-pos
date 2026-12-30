@@ -15,6 +15,8 @@ const migration006 = require('./006_add_bill_item_deletions');
 const migration007 = require('./007_product_price_versions');
 const migration008 = require('./008_product_search_indexes');
 const migration009 = require('./009_add_group_number');
+const migration010 = require('./010_add_customers_and_credit');
+const migration011 = require('./011_add_customer_number');
 
 function runMigrations(db) {
   // Must be set OUTSIDE a transaction or SQLite treats it as a no-op
@@ -41,6 +43,8 @@ function runMigrations(db) {
       { name: '007_product_price_versions', up: migration007.up },
       { name: '008_product_search_indexes', up: migration008.up },
       { name: '009_add_group_number', up: migration009.up },
+      { name: '010_add_customers_and_credit', up: migration010.up },
+      { name: '011_add_customer_number', up: migration011.up },
     ];
 
     for (const migration of allMigrations) {

@@ -7,6 +7,7 @@ import MenuPage from './pages/MenuPage';
 import POSPage from './pages/POSPage';
 import ProductsPage from './pages/ProductsPage';
 import InvoicesPage from './pages/InvoicesPage';
+import CustomersPage from './pages/CustomersPage';
 import ReturnsPage from './pages/ReturnsPage';
 import UsersPage from './pages/UsersPage';
 import SettingsPage from './pages/SettingsPage';
@@ -96,6 +97,14 @@ function AppRoutes() {
           element={
             <RoleRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'CASHIER']}>
               <InvoicesPage />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="customers"
+          element={
+            <RoleRoute allowedRoles={['SUPER_ADMIN', 'ADMIN']}>
+              <CustomersPage />
             </RoleRoute>
           }
         />

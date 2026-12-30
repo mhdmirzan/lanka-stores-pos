@@ -25,6 +25,7 @@ class SyncUploaderService {
     this.rerunRequested = false;
     this.isPulling = false;
     this.isPullingUsers = false;
+    this.isPullingCustomers = false;
     this.lastCatalogPullAt = null;
   }
 
@@ -46,6 +47,7 @@ class SyncUploaderService {
     console.log(`[Sync] Background sync service started (Push: ${this.syncIntervalMs / 1000}s, Incremental Pull: ${(this.syncIntervalMs * 2) / 1000}s)`);
     // Run immediately, then on fast interval
     this.pullUsers();
+    this.pullCustomers();
     this.pullCatalog({ forceFull: true });
     this.runSyncCycle();
     this.timer = setInterval(() => {
@@ -56,12 +58,160 @@ class SyncUploaderService {
       } else if (this.syncCounter % 2 === 0) {
         this.pullCatalog();
       }
-      // Pull shared user accounts & passwords every 15s
+      // Pull shared user accounts, customers & credit balances every 15s
       if (this.syncCounter % 3 === 0) {
         this.pullUsers();
+        this.pullCustomers();
       }
       this.runSyncCycle();
     }, this.syncIntervalMs);
+  }
+
+  /**
+   * Pull regular customers, credit repayments, and customer-linked invoices from Cloudflare D1
+   * so all PCs share identical customer names and credit balances offline & online.
+   */
+  async pullCustomers() {
+    if (this.isPullingCustomers) return;
+    this.isPullingCustomers = true;
+    try {
+      const targetUrl = this.getApiUrl();
+      if (!targetUrl) return;
+
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 10000);
+      const res = await fetch(`${targetUrl}/api/sync/customers`, { signal: controller.signal });
+      clearTimeout(timeout);
+
+      if (!res.ok) return;
+      const json = await res.json();
+      if (!json.success) return;
+
+      const customerList = Array.isArray(json.customers) ? json.customers : [];
+      const paymentList = Array.isArray(json.payments) ? json.payments : [];
+      const creditInvoices = Array.isArray(json.invoices) ? json.invoices : [];
+
+      const findCustomer = this.db.prepare('SELECT id, updated_at, version FROM customers WHERE id = ?');
+      const hasPendingCustomer = this.db.prepare(
+        "SELECT 1 FROM sync_queue WHERE entity_type = 'CUSTOMER' AND entity_id = ? AND status IN ('PENDING', 'SYNCING', 'FAILED') LIMIT 1"
+      );
+      const upsertCustomer = this.db.prepare(`
+        INSERT INTO customers (id, customer_number, name, phone, address, notes, is_active, created_at, updated_at, version)
+        VALUES (@id, @customer_number, @name, @phone, @address, @notes, @is_active, @created_at, @updated_at, @version)
+        ON CONFLICT(id) DO UPDATE SET
+          customer_number = COALESCE(excluded.customer_number, customers.customer_number),
+          name = excluded.name,
+          phone = excluded.phone,
+          address = excluded.address,
+          notes = excluded.notes,
+          is_active = excluded.is_active,
+          updated_at = excluded.updated_at,
+          version = CASE WHEN excluded.version > customers.version THEN excluded.version ELSE customers.version END
+      `);
+      const upsertPayment = this.db.prepare(`
+        INSERT OR IGNORE INTO customer_payments (
+          id, customer_id, amount, notes, received_by, device_id, sync_status, created_at
+        ) VALUES (
+          @id, @customer_id, @amount, @notes, @received_by, @device_id, 'SYNCED', @created_at
+        )
+      `);
+      const findUser = this.db.prepare('SELECT id FROM users WHERE id = ?');
+      const fallbackUser = this.db.prepare('SELECT id FROM users ORDER BY created_at ASC LIMIT 1').get();
+      const upsertCustomerInvoice = this.db.prepare(`
+        INSERT INTO invoices (
+          id, invoice_number, cashier_id, customer_id, customer_name,
+          subtotal, total_discount, total_amount, payment_method,
+          cash_received, cash_change, cash_amount, credit_amount,
+          status, device_id, sync_status, created_at, updated_at
+        ) VALUES (
+          @id, @invoice_number, @cashier_id, @customer_id, @customer_name,
+          @subtotal, @total_discount, @total_amount, @payment_method,
+          @cash_received, @cash_change, @cash_amount, @credit_amount,
+          @status, @device_id, 'SYNCED', @created_at, @updated_at
+        )
+        ON CONFLICT(id) DO UPDATE SET
+          customer_id = excluded.customer_id,
+          customer_name = excluded.customer_name,
+          cash_amount = excluded.cash_amount,
+          credit_amount = excluded.credit_amount,
+          status = excluded.status,
+          updated_at = excluded.updated_at
+      `);
+
+      const runTx = this.db.transaction(() => {
+        for (const c of customerList) {
+          if (!c?.id || !c?.name) continue;
+          const existing = findCustomer.get(c.id);
+          if (existing && hasPendingCustomer.get(existing.id)) continue;
+          upsertCustomer.run({
+            id: String(c.id),
+            customer_number: c.customer_number != null ? Number(c.customer_number) : null,
+            name: String(c.name).trim(),
+            phone: String(c.phone || '').trim(),
+            address: String(c.address || '').trim(),
+            notes: String(c.notes || '').trim(),
+            is_active: c.is_active != null ? (c.is_active ? 1 : 0) : 1,
+            created_at: c.created_at || new Date().toISOString(),
+            updated_at: c.updated_at || new Date().toISOString(),
+            version: Number(c.version || 1),
+          });
+        }
+
+        for (const inv of creditInvoices) {
+          if (!inv?.id || !inv?.invoice_number || !inv?.customer_id) continue;
+          const validCashier =
+            (inv.cashier_id && findUser.get(inv.cashier_id)?.id) || fallbackUser?.id;
+          if (!validCashier) continue;
+          try {
+            upsertCustomerInvoice.run({
+              id: String(inv.id),
+              invoice_number: String(inv.invoice_number),
+              cashier_id: validCashier,
+              customer_id: String(inv.customer_id),
+              customer_name: inv.customer_name || null,
+              subtotal: Number(inv.subtotal || 0),
+              total_discount: Number(inv.total_discount || 0),
+              total_amount: Number(inv.total_amount || 0),
+              payment_method: ['CASH', 'CARD', 'CREDIT'].includes(String(inv.payment_method || '').toUpperCase())
+                ? String(inv.payment_method).toUpperCase()
+                : 'CASH',
+              cash_received: inv.cash_received != null ? Number(inv.cash_received) : null,
+              cash_change: inv.cash_change != null ? Number(inv.cash_change) : null,
+              cash_amount: Number(inv.cash_amount ?? (inv.payment_method === 'CREDIT' ? 0 : inv.total_amount || 0)),
+              credit_amount: Number(inv.credit_amount ?? (inv.payment_method === 'CREDIT' ? inv.total_amount || 0 : 0)),
+              status: inv.status === 'CANCELLED' ? 'CANCELLED' : 'COMPLETED',
+              device_id: inv.device_id || null,
+              created_at: inv.created_at || new Date().toISOString(),
+              updated_at: inv.updated_at || new Date().toISOString(),
+            });
+          } catch {}
+        }
+
+        for (const p of paymentList) {
+          if (!p?.id || !p?.customer_id) continue;
+          if (!findCustomer.get(p.customer_id)) continue;
+          const validReceiver = p.received_by && findUser.get(p.received_by) ? p.received_by : null;
+          upsertPayment.run({
+            id: String(p.id),
+            customer_id: String(p.customer_id),
+            amount: Math.round(Number(p.amount || 0)),
+            notes: String(p.notes || '').trim(),
+            received_by: validReceiver,
+            device_id: p.device_id || null,
+            created_at: p.created_at || new Date().toISOString(),
+          });
+        }
+      });
+
+      runTx();
+    } catch (err) {
+      const msg = err?.message || String(err);
+      if (!/abort|network|fetch|ENOTFOUND|ECONN|unreachable|Failed to fetch/i.test(msg)) {
+        console.warn('[Sync] Customers pull warning:', msg);
+      }
+    } finally {
+      this.isPullingCustomers = false;
+    }
   }
 
   /**
@@ -559,6 +709,9 @@ class SyncUploaderService {
             if (item.entityType === 'INVOICE') {
               this.db.prepare("UPDATE invoices SET sync_status = 'SYNCED' WHERE id = ?").run(item.entityId);
             }
+            if (item.entityType === 'CUSTOMER_PAYMENT') {
+              this.db.prepare("UPDATE customer_payments SET sync_status = 'SYNCED' WHERE id = ?").run(item.entityId);
+            }
           }
           totalSynced += batch.length;
           console.log(`[Sync] Synchronized ${batch.length} item(s) to cloud`);
@@ -619,6 +772,16 @@ class SyncUploaderService {
       if (entityType === 'USER') {
         const user = this.db.prepare('SELECT * FROM users WHERE id = ?').get(entityId);
         return user ? { user } : null;
+      }
+
+      if (entityType === 'CUSTOMER') {
+        const customer = this.db.prepare('SELECT * FROM customers WHERE id = ?').get(entityId);
+        return customer ? { customer } : null;
+      }
+
+      if (entityType === 'CUSTOMER_PAYMENT') {
+        const payment = this.db.prepare('SELECT * FROM customer_payments WHERE id = ?').get(entityId);
+        return payment ? { payment } : null;
       }
 
       return null;

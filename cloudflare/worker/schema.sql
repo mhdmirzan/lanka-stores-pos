@@ -38,12 +38,16 @@ CREATE TABLE IF NOT EXISTS invoices (
   id TEXT PRIMARY KEY,
   invoice_number TEXT NOT NULL UNIQUE,
   cashier_id TEXT NOT NULL,
+  customer_id TEXT,
+  customer_name TEXT,
   subtotal REAL NOT NULL DEFAULT 0,
   total_discount REAL NOT NULL DEFAULT 0,
   total_amount REAL NOT NULL DEFAULT 0,
-  payment_method TEXT NOT NULL CHECK(payment_method IN ('CASH', 'CARD')),
+  payment_method TEXT NOT NULL CHECK(payment_method IN ('CASH', 'CARD', 'CREDIT')),
   cash_received REAL,
   cash_change REAL,
+  cash_amount REAL NOT NULL DEFAULT 0,
+  credit_amount REAL NOT NULL DEFAULT 0,
   status TEXT NOT NULL DEFAULT 'COMPLETED' CHECK(status IN ('COMPLETED', 'CANCELLED')),
   cancelled_by TEXT,
   cancelled_at TEXT,
@@ -161,7 +165,36 @@ CREATE TABLE IF NOT EXISTS bill_item_deletions (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- Regular Customers Table
+CREATE TABLE IF NOT EXISTS customers (
+  id TEXT PRIMARY KEY,
+  customer_number INTEGER,
+  name TEXT NOT NULL,
+  phone TEXT NOT NULL DEFAULT '',
+  address TEXT NOT NULL DEFAULT '',
+  notes TEXT NOT NULL DEFAULT '',
+  is_active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  version INTEGER NOT NULL DEFAULT 1
+);
+
+-- Customer Credit Repayments Table
+CREATE TABLE IF NOT EXISTS customer_payments (
+  id TEXT PRIMARY KEY,
+  customer_id TEXT NOT NULL,
+  amount REAL NOT NULL,
+  notes TEXT NOT NULL DEFAULT '',
+  received_by TEXT,
+  device_id TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 -- Indexes for Fast Lookup & Sync
+CREATE INDEX IF NOT EXISTS idx_d1_customers_name ON customers(name);
+CREATE INDEX IF NOT EXISTS idx_d1_customers_phone ON customers(phone);
+CREATE INDEX IF NOT EXISTS idx_d1_customer_payments_customer ON customer_payments(customer_id);
+CREATE INDEX IF NOT EXISTS idx_d1_invoices_customer ON invoices(customer_id);
 CREATE INDEX IF NOT EXISTS idx_d1_products_item_code ON products(item_code);
 CREATE INDEX IF NOT EXISTS idx_d1_products_group_number ON products(group_number);
 CREATE INDEX IF NOT EXISTS idx_d1_products_item_name ON products(item_name);

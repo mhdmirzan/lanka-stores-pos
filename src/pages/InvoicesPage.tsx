@@ -325,7 +325,13 @@ export default function InvoicesPage() {
                     Rs. {Math.round(inv.total_amount).toLocaleString('en-US', { maximumFractionDigits: 0 })}
                   </td>
                   <td className="py-3.5 px-3 text-center">
-                    <span className="text-xs font-semibold uppercase px-2.5 py-1 rounded bg-[var(--pos-bg-subtle)] border border-[var(--pos-border)] text-[var(--pos-text)]">
+                    <span
+                      className={`text-xs font-semibold uppercase px-2.5 py-1 rounded border ${
+                        inv.payment_method === 'CREDIT'
+                          ? 'bg-amber-50 text-amber-800 border-amber-300'
+                          : 'bg-[var(--pos-bg-subtle)] border-[var(--pos-border)] text-[var(--pos-text)]'
+                      }`}
+                    >
                       {inv.payment_method}
                     </span>
                   </td>
@@ -454,6 +460,11 @@ export default function InvoicesPage() {
               <div>
                 <span className="text-xs font-semibold uppercase text-[var(--pos-text-muted)] block">Payment Method</span>
                 <span className="font-bold text-[var(--pos-text)]">{selectedInvoice.payment_method}</span>
+                {selectedInvoice.customer_name && (
+                  <span className="text-sm font-semibold text-blue-800 block mt-0.5">
+                    Customer: {selectedInvoice.customer_name}
+                  </span>
+                )}
               </div>
               <div>
                 <span className="text-xs font-semibold uppercase text-[var(--pos-text-muted)] block">Status</span>

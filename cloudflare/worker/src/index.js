@@ -101,6 +101,27 @@ export default {
       if (path === '/api/sync/users' && method === 'GET') {
         return getSyncUsers(env);
       }
+      if (path === '/api/sync/customers' && method === 'GET') {
+        return getSyncCustomers(env);
+      }
+
+      // 2b. CUSTOMERS & CREDIT LEDGER API
+      if (path === '/api/customers') {
+        if (method === 'GET') return getCustomers(request, env);
+        if (method === 'POST') return createCustomer(request, env);
+      }
+      if (path.match(/^\/api\/customers\/[^/]+\/ledger$/) && method === 'GET') {
+        const id = decodeURIComponent(path.split('/')[3]);
+        return getCustomerLedger(id, env);
+      }
+      if (path.match(/^\/api\/customers\/[^/]+\/payments$/) && method === 'POST') {
+        const id = decodeURIComponent(path.split('/')[3]);
+        return createCustomerPayment(id, request, env);
+      }
+      if (path.startsWith('/api/customers/') && method === 'PUT') {
+        const id = decodeURIComponent(path.replace('/api/customers/', ''));
+        return updateCustomer(id, request, env);
+      }
 
       // 3. AUTH API
       if (path === '/api/auth/login' && method === 'POST') {
@@ -1354,28 +1375,53 @@ async function handleSync(request, env) {
         );
       }
 
+      const invMethod = ['CASH', 'CARD', 'CREDIT'].includes(String(invoice.payment_method || '').toUpperCase())
+        ? String(invoice.payment_method).toUpperCase()
+        : 'CASH';
+      const invCashAmount =
+        invoice.cash_amount != null
+          ? Number(invoice.cash_amount)
+          : invMethod === 'CREDIT'
+            ? 0
+            : Number(invoice.total_amount || 0);
+      const invCreditAmount =
+        invoice.credit_amount != null
+          ? Number(invoice.credit_amount)
+          : invMethod === 'CREDIT'
+            ? Number(invoice.total_amount || 0)
+            : 0;
+
       statements.push(
         env.DB.prepare(`
           INSERT INTO invoices (
-            id, invoice_number, cashier_id, subtotal, total_discount, total_amount,
-            payment_method, cash_received, cash_change, status, device_id, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            id, invoice_number, cashier_id, customer_id, customer_name,
+            subtotal, total_discount, total_amount, payment_method,
+            cash_received, cash_change, cash_amount, credit_amount,
+            status, device_id, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           ON CONFLICT(id) DO UPDATE SET
             invoice_number = excluded.invoice_number,
             cashier_id = excluded.cashier_id,
+            customer_id = excluded.customer_id,
+            customer_name = excluded.customer_name,
             subtotal = excluded.subtotal,
             total_discount = excluded.total_discount,
             total_amount = excluded.total_amount,
             payment_method = excluded.payment_method,
             cash_received = excluded.cash_received,
             cash_change = excluded.cash_change,
+            cash_amount = excluded.cash_amount,
+            credit_amount = excluded.credit_amount,
             status = excluded.status,
             device_id = excluded.device_id,
             updated_at = excluded.updated_at
         `).bind(
-          invoice.id, invoice.invoice_number, invoice.cashier_id, invoice.subtotal,
-          invoice.total_discount, invoice.total_amount, invoice.payment_method,
-          invoice.cash_received ?? null, invoice.cash_change ?? null, invoice.status || 'COMPLETED',
+          invoice.id, invoice.invoice_number, invoice.cashier_id,
+          invoice.customer_id || null, invoice.customer_name || null,
+          invoice.subtotal, invoice.total_discount, invoice.total_amount, invMethod,
+          invoice.cash_received ?? null, invoice.cash_change ?? null,
+          invCashAmount, invCreditAmount,
+          invoice.status || 'COMPLETED',
           deviceId, invoice.created_at || new Date().toISOString(),
           invoice.updated_at || new Date().toISOString()
         )
@@ -1621,6 +1667,64 @@ async function handleSync(request, env) {
       }
       processedCount++;
     }
+
+    // F. SYNC REGULAR CUSTOMER
+    if (entityType === 'CUSTOMER' && data) {
+      const c = data.customer || data;
+      if (c && c.id && c.name) {
+        statements.push(
+          env.DB.prepare(`
+            INSERT INTO customers (
+              id, customer_number, name, phone, address, notes, is_active, created_at, updated_at, version
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+              customer_number = COALESCE(excluded.customer_number, customers.customer_number),
+              name = excluded.name,
+              phone = excluded.phone,
+              address = excluded.address,
+              notes = excluded.notes,
+              is_active = excluded.is_active,
+              updated_at = excluded.updated_at,
+              version = CASE WHEN excluded.version > customers.version THEN excluded.version ELSE customers.version + 1 END
+          `).bind(
+            String(c.id),
+            c.customer_number != null ? Number(c.customer_number) : null,
+            String(c.name).trim(),
+            String(c.phone || '').trim(),
+            String(c.address || '').trim(),
+            String(c.notes || '').trim(),
+            c.is_active != null ? (c.is_active ? 1 : 0) : 1,
+            c.created_at || new Date().toISOString(),
+            c.updated_at || new Date().toISOString(),
+            Number(c.version || 1)
+          )
+        );
+      }
+      processedCount++;
+    }
+
+    // G. SYNC CUSTOMER CREDIT REPAYMENT
+    if (entityType === 'CUSTOMER_PAYMENT' && data) {
+      const p = data.payment || data;
+      if (p && p.id && p.customer_id && Number(p.amount) > 0) {
+        statements.push(
+          env.DB.prepare(`
+            INSERT OR IGNORE INTO customer_payments (
+              id, customer_id, amount, notes, received_by, device_id, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)
+          `).bind(
+            String(p.id),
+            String(p.customer_id),
+            Math.round(Number(p.amount)),
+            String(p.notes || '').trim(),
+            p.received_by || null,
+            p.device_id || deviceId || null,
+            p.created_at || new Date().toISOString()
+          )
+        );
+      }
+      processedCount++;
+    }
   }
 
   if (statements.length > 0) {
@@ -1659,6 +1763,232 @@ async function getSyncUsers(env) {
   } catch (err) {
     console.error('[Sync] getSyncUsers failed:', err);
     return jsonResponse({ success: false, error: err?.message || 'Failed to load sync users' }, 500);
+  }
+}
+
+// ─── CUSTOMERS & CREDIT LEDGER HANDLERS ───
+async function getSyncCustomers(env) {
+  try {
+    const [custRes, payRes, invRes] = await Promise.all([
+      env.DB.prepare('SELECT * FROM customers ORDER BY created_at ASC').all(),
+      env.DB.prepare('SELECT * FROM customer_payments ORDER BY created_at ASC').all(),
+      env.DB.prepare('SELECT * FROM invoices WHERE customer_id IS NOT NULL ORDER BY created_at ASC').all(),
+    ]);
+    return jsonResponse({
+      success: true,
+      customers: custRes.results || [],
+      payments: payRes.results || [],
+      invoices: invRes.results || [],
+      serverTime: new Date().toISOString(),
+    });
+  } catch (err) {
+    console.error('[Sync] getSyncCustomers failed:', err);
+    return jsonResponse({ success: false, error: err?.message || 'Failed to load customers sync' }, 500);
+  }
+}
+
+async function getCustomers(request, env) {
+  try {
+    const url = new URL(request.url);
+    const includeInactive = url.searchParams.get('includeInactive') === '1';
+    const search = (url.searchParams.get('search') || '').trim().toLowerCase();
+
+    const conditions = [];
+    const params = [];
+    if (!includeInactive) conditions.push('c.is_active = 1');
+    if (search) {
+      const like = `%${search}%`;
+      conditions.push('(CAST(c.customer_number AS TEXT) = ? OR LOWER(c.name) LIKE ? OR LOWER(c.phone) LIKE ?)');
+      params.push(search, like, like);
+    }
+    const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+
+    const result = await env.DB.prepare(`
+      SELECT
+        c.*,
+        COALESCE(inv.bill_count, 0) AS bill_count,
+        COALESCE(inv.total_bill_amount, 0) AS total_bill_amount,
+        COALESCE(inv.total_bill_cash, 0) AS total_bill_cash,
+        COALESCE(inv.total_credit_billed, 0) AS total_credit_billed,
+        COALESCE(pay.total_repaid, 0) AS total_repaid
+      FROM customers c
+      LEFT JOIN (
+        SELECT
+          customer_id,
+          COUNT(*) AS bill_count,
+          SUM(total_amount) AS total_bill_amount,
+          SUM(COALESCE(cash_amount, CASE WHEN payment_method = 'CREDIT' THEN 0 ELSE total_amount END)) AS total_bill_cash,
+          SUM(COALESCE(credit_amount, CASE WHEN payment_method = 'CREDIT' THEN total_amount ELSE 0 END)) AS total_credit_billed
+        FROM invoices
+        WHERE customer_id IS NOT NULL AND status = 'COMPLETED'
+        GROUP BY customer_id
+      ) inv ON inv.customer_id = c.id
+      LEFT JOIN (
+        SELECT customer_id, SUM(amount) AS total_repaid
+        FROM customer_payments
+        GROUP BY customer_id
+      ) pay ON pay.customer_id = c.id
+      ${where}
+      ORDER BY COALESCE(c.customer_number, 999999) ASC, LOWER(c.name) ASC
+    `).bind(...params).all();
+
+    const customers = (result.results || []).map((r) => {
+      const totalBillCash = Math.round(Number(r.total_bill_cash) || 0);
+      const totalCreditBilled = Math.round(Number(r.total_credit_billed) || 0);
+      const totalRepaid = Math.round(Number(r.total_repaid) || 0);
+      return {
+        ...r,
+        bill_count: Number(r.bill_count) || 0,
+        total_bill_amount: Math.round(Number(r.total_bill_amount) || 0),
+        total_bill_cash: totalBillCash,
+        total_cash: totalBillCash + totalRepaid,
+        total_credit_billed: totalCreditBilled,
+        total_repaid: totalRepaid,
+        credit_due: Math.max(0, totalCreditBilled - totalRepaid),
+      };
+    });
+
+    return jsonResponse({ success: true, customers });
+  } catch (err) {
+    return jsonResponse({ success: false, error: err?.message || 'Failed to load customers' }, 500);
+  }
+}
+
+async function getCustomerLedger(id, env) {
+  try {
+    const customer = await env.DB.prepare('SELECT * FROM customers WHERE id = ?').bind(id).first();
+    if (!customer) return jsonResponse({ success: false, error: 'Customer not found' }, 404);
+
+    const [billsRes, payRes] = await Promise.all([
+      env.DB.prepare(`
+        SELECT i.*, u.full_name AS cashier_name, u.username AS cashier_username
+        FROM invoices i
+        LEFT JOIN users u ON i.cashier_id = u.id
+        WHERE i.customer_id = ?
+        ORDER BY i.created_at DESC
+      `).bind(id).all(),
+      env.DB.prepare(`
+        SELECT p.*, u.full_name AS received_by_name, u.username AS received_by_username
+        FROM customer_payments p
+        LEFT JOIN users u ON p.received_by = u.id
+        WHERE p.customer_id = ?
+        ORDER BY p.created_at DESC
+      `).bind(id).all(),
+    ]);
+
+    const bills = (billsRes.results || []).map((b) => ({
+      ...b,
+      total_amount: Math.round(Number(b.total_amount) || 0),
+      cash_amount: Math.round(Number(b.cash_amount ?? (b.payment_method === 'CREDIT' ? 0 : b.total_amount)) || 0),
+      credit_amount: Math.round(Number(b.credit_amount ?? (b.payment_method === 'CREDIT' ? b.total_amount : 0)) || 0),
+    }));
+    const payments = (payRes.results || []).map((p) => ({
+      ...p,
+      amount: Math.round(Number(p.amount) || 0),
+    }));
+
+    const completedBills = bills.filter((b) => b.status === 'COMPLETED');
+    const totalBillCash = completedBills.reduce((s, b) => s + b.cash_amount, 0);
+    const totalCreditBilled = completedBills.reduce((s, b) => s + b.credit_amount, 0);
+    const totalRepaid = payments.reduce((s, p) => s + p.amount, 0);
+
+    return jsonResponse({
+      success: true,
+      customer: {
+        ...customer,
+        total_bill_cash: totalBillCash,
+        total_cash: totalBillCash + totalRepaid,
+        total_credit_billed: totalCreditBilled,
+        total_repaid: totalRepaid,
+        credit_due: Math.max(0, totalCreditBilled - totalRepaid),
+      },
+      bills,
+      payments,
+    });
+  } catch (err) {
+    return jsonResponse({ success: false, error: err?.message || 'Failed to load customer ledger' }, 500);
+  }
+}
+
+async function createCustomer(request, env) {
+  try {
+    const body = await request.json();
+    const cleanName = String(body.name || '').trim();
+    if (!cleanName) return jsonResponse({ success: false, error: 'Customer name is required' }, 400);
+    const id = body.id ? String(body.id).trim() : crypto.randomUUID();
+    const cleanPhone = String(body.phone || '').trim();
+    const cleanAddress = String(body.address || '').trim();
+    const cleanNotes = String(body.notes || '').trim();
+
+    const maxRow = await env.DB.prepare('SELECT COALESCE(MAX(customer_number), 0) AS maxNum FROM customers').first();
+    const customerNumber =
+      body.customerNumber != null
+        ? Number(body.customerNumber)
+        : Number(maxRow?.maxNum || 0) + 1;
+
+    await env.DB.prepare(`
+      INSERT INTO customers (id, customer_number, name, phone, address, notes, is_active, created_at, updated_at, version)
+      VALUES (?, ?, ?, ?, ?, ?, 1, datetime('now'), datetime('now'), 1)
+      ON CONFLICT(id) DO UPDATE SET
+        customer_number = COALESCE(excluded.customer_number, customers.customer_number),
+        name = excluded.name,
+        phone = excluded.phone,
+        address = excluded.address,
+        notes = excluded.notes,
+        updated_at = datetime('now'),
+        version = version + 1
+    `).bind(id, customerNumber, cleanName, cleanPhone, cleanAddress, cleanNotes).run();
+
+    const customer = await env.DB.prepare('SELECT * FROM customers WHERE id = ?').bind(id).first();
+    return jsonResponse({ success: true, id, customer });
+  } catch (err) {
+    return jsonResponse({ success: false, error: err?.message || 'Failed to create customer' }, 500);
+  }
+}
+
+async function updateCustomer(id, request, env) {
+  try {
+    const body = await request.json();
+    const existing = await env.DB.prepare('SELECT * FROM customers WHERE id = ?').bind(id).first();
+    if (!existing) return jsonResponse({ success: false, error: 'Customer not found' }, 404);
+
+    const cleanName = body.name !== undefined ? String(body.name).trim() : existing.name;
+    const cleanPhone = body.phone !== undefined ? String(body.phone).trim() : existing.phone;
+    const cleanAddress = body.address !== undefined ? String(body.address).trim() : existing.address;
+    const cleanNotes = body.notes !== undefined ? String(body.notes).trim() : existing.notes;
+    const nextActive = body.isActive !== undefined ? (body.isActive ? 1 : 0) : existing.is_active;
+
+    await env.DB.prepare(`
+      UPDATE customers
+      SET name = ?, phone = ?, address = ?, notes = ?, is_active = ?,
+          updated_at = datetime('now'), version = COALESCE(version, 1) + 1
+      WHERE id = ?
+    `).bind(cleanName, cleanPhone, cleanAddress, cleanNotes, nextActive, id).run();
+
+    const customer = await env.DB.prepare('SELECT * FROM customers WHERE id = ?').bind(id).first();
+    return jsonResponse({ success: true, customer });
+  } catch (err) {
+    return jsonResponse({ success: false, error: err?.message || 'Failed to update customer' }, 500);
+  }
+}
+
+async function createCustomerPayment(customerId, request, env) {
+  try {
+    const body = await request.json();
+    const amount = Math.round(Number(body.amount) || 0);
+    if (amount <= 0) return jsonResponse({ success: false, error: 'Payment amount must be greater than 0' }, 400);
+    const id = body.id ? String(body.id).trim() : crypto.randomUUID();
+    const notes = String(body.notes || '').trim();
+
+    await env.DB.prepare(`
+      INSERT OR IGNORE INTO customer_payments (id, customer_id, amount, notes, received_by, device_id, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
+    `).bind(id, customerId, amount, notes, body.receivedBy || null, body.deviceId || null).run();
+
+    const payment = await env.DB.prepare('SELECT * FROM customer_payments WHERE id = ?').bind(id).first();
+    return jsonResponse({ success: true, id, payment });
+  } catch (err) {
+    return jsonResponse({ success: false, error: err?.message || 'Failed to record payment' }, 500);
   }
 }
 

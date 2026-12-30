@@ -81,6 +81,18 @@ export default function ReceiptModal({
           box-sizing: border-box;
         }
         #printable-receipt.rcpt * { box-sizing: border-box; }
+        #printable-receipt .rcpt-logo {
+          display: flex;
+          justify-content: center;
+          align-items: center;
+          width: 100%;
+          margin: 0 0 4px;
+        }
+        #printable-receipt .rcpt-logo svg {
+          width: 48px;
+          height: 48px;
+          display: block;
+        }
         #printable-receipt .rcpt-shop {
           display: block;
           width: 100%;
@@ -228,13 +240,56 @@ export default function ReceiptModal({
         {/* Modal Header */}
         <div className="p-3.5 px-4 border-b border-[var(--pos-border)] flex justify-between items-center bg-[var(--pos-bg-subtle)] print:hidden">
           <span className="font-bold text-xs uppercase tracking-wider text-[var(--pos-text)]">
-            {invoice ? 'Receipt Preview (80mm)' : 'Return Note Preview (80mm)'}
+            Preview
           </span>
         </div>
 
         {/* Receipt Content (Exact JMF Mini Super 80mm Thermal Layout) */}
         <div className="overflow-y-auto flex-1 bg-white select-text py-2">
           <div id="printable-receipt" className="rcpt">
+            {/* Lanka Stores Light-Theme Line-Art Thermal Logo */}
+            <div className="rcpt-logo">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 64 64"
+                width="48"
+                height="48"
+                aria-label="Lanka Stores Logo"
+              >
+                {/* Airy light-theme outer ring */}
+                <circle cx="32" cy="32" r="29" fill="none" stroke="#000" strokeWidth="2.2" />
+                {/* Clean outline shopping bag handle */}
+                <path
+                  d="M24.5 23 C24.5 15.5, 39.5 15.5, 39.5 23"
+                  fill="none"
+                  stroke="#000"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                />
+                {/* Light-theme outline shopping bag body (no dark fill) */}
+                <path
+                  d="M19.5 23 H44.5 L46.5 45 C46.7 46.8, 45.3 48.5, 43.5 48.5 H20.5 C18.7 48.5, 17.3 46.8, 17.5 45 Z"
+                  fill="none"
+                  stroke="#000"
+                  strokeWidth="2.2"
+                  strokeLinejoin="round"
+                />
+                {/* Crisp black LS monogram on white background */}
+                <text
+                  x="32"
+                  y="41.5"
+                  textAnchor="middle"
+                  fill="#000"
+                  fontFamily="Times New Roman, Times, serif"
+                  fontSize="17"
+                  fontWeight="900"
+                  letterSpacing="0.5"
+                >
+                  LS
+                </text>
+              </svg>
+            </div>
+
             {/* Shop Header */}
             <div className="rcpt-shop">{shopName}</div>
             {shopAddress && <div className="rcpt-sub">{shopAddress}</div>}
@@ -248,6 +303,9 @@ export default function ReceiptModal({
                 <>
                   <span>{slDateTime(invoice.created_at)}</span>
                   <span>Bill No: {invoice.invoice_number}</span>
+                  {invoice.customer_name && (
+                    <span>Customer: {invoice.customer_name}</span>
+                  )}
                   {invoice.status === 'CANCELLED' && (
                     <div className="rcpt-cancel">*** CANCELLED ***</div>
                   )}
@@ -347,7 +405,22 @@ export default function ReceiptModal({
                   <span className="val">{fmtAmt(invoice.total_amount)}</span>
                 </div>
                 <hr className="rcpt-double" />
-                {invoice.payment_method === 'CASH' ? (
+                {invoice.payment_method === 'CREDIT' ? (
+                  <>
+                    {(invoice.cash_amount ?? 0) > 0 && (
+                      <div className="rcpt-total-row">
+                        <span>Cash Paid</span>
+                        <span className="val">{fmtAmt(invoice.cash_amount || 0)}</span>
+                      </div>
+                    )}
+                    <div className="rcpt-total-row strong">
+                      <span>Credit</span>
+                      <span className="val">
+                        {fmtAmt(invoice.credit_amount ?? invoice.total_amount)}
+                      </span>
+                    </div>
+                  </>
+                ) : invoice.payment_method === 'CASH' ? (
                   <>
                     <div className="rcpt-total-row">
                       <span>Cash</span>

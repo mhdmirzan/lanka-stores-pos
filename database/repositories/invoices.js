@@ -64,9 +64,28 @@ class InvoiceRepository {
    * Create an invoice. This is ONE SQLite transaction.
    * The most critical operation in the system.
    */
-  create({ cashierId, items, paymentMethod, cashReceived, deviceId }) {
+  create({ cashierId, items, paymentMethod, cashReceived, deviceId, customerId = null, customerName = null }) {
     const createTransaction = this.db.transaction(() => {
       const enforceStock = this.settings.isBillingWithStockCount();
+      const normalizedMethod = String(paymentMethod || 'CASH').toUpperCase().trim();
+      if (!['CASH', 'CARD', 'CREDIT'].includes(normalizedMethod)) {
+        throw new Error(`Invalid payment method: ${paymentMethod}`);
+      }
+
+      // Resolve optional customer (mandatory for CREDIT bills)
+      let resolvedCustomerId = customerId ? String(customerId).trim() : null;
+      let resolvedCustomerName = customerName ? String(customerName).trim() : null;
+      if (resolvedCustomerId) {
+        const cust = this.db.prepare('SELECT id, name FROM customers WHERE id = ?').get(resolvedCustomerId);
+        if (!cust) {
+          throw new Error('Selected customer not found.');
+        }
+        resolvedCustomerId = cust.id;
+        resolvedCustomerName = cust.name;
+      }
+      if (normalizedMethod === 'CREDIT' && !resolvedCustomerId) {
+        throw new Error('Please select a customer for credit billing.');
+      }
 
       // 1. Validate products (and stock only when Billing With Stock Count is on)
       const validatedItems = [];
@@ -187,14 +206,27 @@ class InvoiceRepository {
       const totalDiscount = validatedItems.reduce((sum, item) => sum + Math.round(item.discount), 0);
       const totalAmount = Math.max(0, subtotal - totalDiscount);
 
-      // 3. Calculate cash change
+      // 3. Calculate cash & credit split + change
       let cashChange = null;
-      if (paymentMethod === 'CASH') {
-        const roundedCashReceived = Math.round(Number(cashReceived) || 0);
+      let cashAmount = totalAmount;
+      let creditAmount = 0;
+      const roundedCashReceived = Math.max(0, Math.round(Number(cashReceived) || 0));
+
+      if (normalizedMethod === 'CASH') {
         if (!roundedCashReceived || roundedCashReceived < totalAmount) {
           throw new Error('Insufficient cash received.');
         }
+        cashAmount = totalAmount;
+        creditAmount = 0;
         cashChange = roundedCashReceived - totalAmount;
+      } else if (normalizedMethod === 'CREDIT') {
+        // Partial cash allowed on credit bills: paid portion = cash_amount, remainder = credit_amount
+        cashAmount = Math.min(roundedCashReceived, totalAmount);
+        creditAmount = Math.max(0, totalAmount - cashAmount);
+        cashChange = Math.max(0, roundedCashReceived - totalAmount);
+      } else {
+        cashAmount = totalAmount;
+        creditAmount = 0;
       }
 
       // 4. Create invoice
@@ -202,9 +234,29 @@ class InvoiceRepository {
       const invoiceNumber = this._generateInvoiceNumber();
 
       this.db.prepare(
-        `INSERT INTO invoices (id, invoice_number, cashier_id, subtotal, total_discount, total_amount, payment_method, cash_received, cash_change, status, device_id, sync_status, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'COMPLETED', ?, 'PENDING', datetime('now'), datetime('now'))`
-      ).run(invoiceId, invoiceNumber, cashierId, subtotal, totalDiscount, totalAmount, paymentMethod, cashReceived || null, cashChange, deviceId || null);
+        `INSERT INTO invoices (
+           id, invoice_number, cashier_id, customer_id, customer_name,
+           subtotal, total_discount, total_amount, payment_method,
+           cash_received, cash_change, cash_amount, credit_amount,
+           status, device_id, sync_status, created_at, updated_at
+         )
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'COMPLETED', ?, 'PENDING', datetime('now'), datetime('now'))`
+      ).run(
+        invoiceId,
+        invoiceNumber,
+        cashierId,
+        resolvedCustomerId,
+        resolvedCustomerName,
+        subtotal,
+        totalDiscount,
+        totalAmount,
+        normalizedMethod,
+        normalizedMethod === 'CASH' || normalizedMethod === 'CREDIT' ? roundedCashReceived : null,
+        cashChange,
+        cashAmount,
+        creditAmount,
+        deviceId || null
+      );
 
       // 5. Create invoice items (historical snapshot — unit_price is the sold price)
       const insertItem = this.db.prepare(
@@ -286,12 +338,16 @@ class InvoiceRepository {
         invoice: {
           id: invoiceId,
           invoiceNumber,
+          customerId: resolvedCustomerId,
+          customerName: resolvedCustomerName,
           subtotal,
           totalDiscount,
           totalAmount,
-          paymentMethod,
-          cashReceived: cashReceived || null,
+          paymentMethod: normalizedMethod,
+          cashReceived: normalizedMethod === 'CASH' || normalizedMethod === 'CREDIT' ? roundedCashReceived : null,
           cashChange,
+          cashAmount,
+          creditAmount,
           items: validatedItems.map(item => ({
             productId: item.product.id,
             itemCode: item.product.item_code,

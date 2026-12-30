@@ -15,6 +15,7 @@ const { AuditRepository } = require('../../database/repositories/audit');
 const { ReportsRepository } = require('../../database/repositories/reports');
 const { ApprovalRepository } = require('../../database/repositories/approvals');
 const { BillDeletionsRepository } = require('../../database/repositories/billDeletions');
+const { CustomerRepository } = require('../../database/repositories/customers');
 const { v4: uuidv4 } = require('uuid');
 const { app } = require('electron');
 const path = require('path');
@@ -33,6 +34,7 @@ function registerIpcHandlers(ipcMain, syncService = null) {
   const reports = new ReportsRepository(db);
   const approvals = new ApprovalRepository(db);
   const billDeletions = new BillDeletionsRepository(db);
+  const customers = new CustomerRepository(db);
 
   // ─── AUTH ───
   ipcMain.handle('auth:login', async (_event, { username, password }) => {
@@ -573,6 +575,64 @@ function registerIpcHandlers(ipcMain, syncService = null) {
     } catch (error) {
       console.error('[IPC] printer:printReceipt error:', error);
       return { success: false, error: error.message || String(error) };
+    }
+  });
+
+  // ─── CUSTOMERS & CREDIT LEDGER ───
+  ipcMain.handle('customers:list', async (_event, filters) => {
+    try {
+      return customers.list(filters || {});
+    } catch (error) {
+      console.error('[IPC] customers:list error:', error);
+      return { success: false, error: error.message };
+    }
+  });
+
+  ipcMain.handle('customers:getLedger', async (_event, { id }) => {
+    try {
+      return customers.getLedger(id);
+    } catch (error) {
+      console.error('[IPC] customers:getLedger error:', error);
+      return { success: false, error: error.message };
+    }
+  });
+
+  ipcMain.handle('customers:create', async (_event, data) => {
+    try {
+      const result = customers.create(data || {});
+      if (result?.success && syncService) {
+        syncService.scheduleImmediateSync();
+      }
+      return result;
+    } catch (error) {
+      console.error('[IPC] customers:create error:', error);
+      return { success: false, error: error.message };
+    }
+  });
+
+  ipcMain.handle('customers:update', async (_event, data) => {
+    try {
+      const result = customers.update(data || {});
+      if (result?.success && syncService) {
+        syncService.scheduleImmediateSync();
+      }
+      return result;
+    } catch (error) {
+      console.error('[IPC] customers:update error:', error);
+      return { success: false, error: error.message };
+    }
+  });
+
+  ipcMain.handle('customers:recordPayment', async (_event, data) => {
+    try {
+      const result = customers.recordPayment(data || {});
+      if (result?.success && syncService) {
+        syncService.scheduleImmediateSync();
+      }
+      return result;
+    } catch (error) {
+      console.error('[IPC] customers:recordPayment error:', error);
+      return { success: false, error: error.message };
     }
   });
 

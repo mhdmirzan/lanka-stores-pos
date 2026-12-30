@@ -77,6 +77,12 @@ const VALID_CHANNELS = {
     'billDeletion:list',
     'billDeletion:markAdminSeen',
     'billDeletion:countUnseenAdmin',
+    // Customers & Credit
+    'customers:list',
+    'customers:getLedger',
+    'customers:create',
+    'customers:update',
+    'customers:recordPayment',
     // Reports
     'reports:dailySales',
     'reports:monthlySales',

@@ -553,7 +553,7 @@ test('29. Super Admin Other Item bills without catalog stock deduction', () => {
   assert.strictEqual(res.invoice.totalAmount, 300);
 });
 
-test('30. High-value bill (> LKR 10,000) visible to SUPER_ADMIN, hidden from ADMIN & CASHIER', () => {
+test('30. High-value bill (> LKR 10,000) visible to SUPER_ADMIN & ADMIN, hidden from CASHIER', () => {
   const db = createDb();
   const products = new ProductRepository(db);
   const invoices = new InvoiceRepository(db);
@@ -569,10 +569,11 @@ test('30. High-value bill (> LKR 10,000) visible to SUPER_ADMIN, hidden from ADM
   assert.strictEqual(sale.success, true);
 
   assert.strictEqual(invoices.list({ viewerRole: 'SUPER_ADMIN' }).invoices.length, 1);
-  assert.strictEqual(invoices.list({ viewerRole: 'ADMIN' }).invoices.length, 0);
+  assert.strictEqual(invoices.list({ viewerRole: 'ADMIN' }).invoices.length, 1);
   assert.strictEqual(invoices.list({ viewerRole: 'CASHIER' }).invoices.length, 0);
   assert.strictEqual(invoices.get(sale.invoice.id, { viewerRole: 'SUPER_ADMIN' }).success, true);
-  assert.strictEqual(invoices.get(sale.invoice.id, { viewerRole: 'ADMIN' }).success, false);
+  assert.strictEqual(invoices.get(sale.invoice.id, { viewerRole: 'ADMIN' }).success, true);
+  assert.strictEqual(invoices.get(sale.invoice.id, { viewerRole: 'CASHIER' }).success, false);
 });
 
 test('31. Bill of exactly LKR 10,000 is visible to ADMIN and CASHIER', () => {
@@ -712,7 +713,7 @@ test('36. Return against a cancelled invoice is rejected', () => {
   assert.strictEqual(ret.success, false);
 });
 
-test('37. High-value invoice return blocked for ADMIN, allowed for SUPER_ADMIN', () => {
+test('37. High-value invoice return blocked for CASHIER, allowed for ADMIN & SUPER_ADMIN', () => {
   const db = createDb();
   const products = new ProductRepository(db);
   const invoices = new InvoiceRepository(db);
@@ -731,12 +732,21 @@ test('37. High-value invoice return blocked for ADMIN, allowed for SUPER_ADMIN',
 
   const blocked = returns.create({
     originalInvoiceId: sale.invoice.id,
-    reason: 'Admin try',
+    reason: 'Cashier try',
+    processedBy: admin.id,
+    viewerRole: 'CASHIER',
+    items: [{ invoiceItemId: line.id, quantity: 1 }],
+  });
+  assert.strictEqual(blocked.success, false);
+
+  const allowedAdmin = returns.create({
+    originalInvoiceId: sale.invoice.id,
+    reason: 'Admin return',
     processedBy: admin.id,
     viewerRole: 'ADMIN',
     items: [{ invoiceItemId: line.id, quantity: 1 }],
   });
-  assert.strictEqual(blocked.success, false);
+  assert.strictEqual(allowedAdmin.success, true);
 
   const allowed = returns.create({
     originalInvoiceId: sale.invoice.id,
@@ -900,7 +910,7 @@ test('46. Bill item deletion audit trail tracks unseen count and markAdminSeen r
 
 // ─── 9. REPORTS (47–48) ───
 
-test('47. Daily and monthly sales reports calculate totals/profit and hide >10,000 bills from Admin', () => {
+test('47. Daily and monthly sales reports calculate totals/profit and hide >10,000 bills from Cashier only', () => {
   const db = createDb();
   const products = new ProductRepository(db);
   const invoices = new InvoiceRepository(db);
@@ -917,11 +927,14 @@ test('47. Daily and monthly sales reports calculate totals/profit and hide >10,0
   const rowDate = db.prepare("SELECT DATE(created_at) as d FROM invoices LIMIT 1").get().d;
   const saDaily = reports.dailySales(rowDate, 'SUPER_ADMIN');
   const adDaily = reports.dailySales(rowDate, 'ADMIN');
+  const caDaily = reports.dailySales(rowDate, 'CASHIER');
 
   assert.strictEqual(saDaily.summary.total_sales, 16000);
   assert.strictEqual(saDaily.summary.gross_profit, 5500);
-  assert.strictEqual(adDaily.summary.total_sales, 1000);
-  assert.strictEqual(adDaily.summary.gross_profit, 500);
+  assert.strictEqual(adDaily.summary.total_sales, 16000);
+  assert.strictEqual(adDaily.summary.gross_profit, 5500);
+  assert.strictEqual(caDaily.summary.total_sales, 1000);
+  assert.strictEqual(caDaily.summary.gross_profit, 500);
 
   const [y, m] = rowDate.split('-').map(Number);
   const saMonthly = reports.monthlySales(y, m, 'SUPER_ADMIN');

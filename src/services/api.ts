@@ -550,3 +550,31 @@ export const billDeletionService = {
     return { success: true, count: Math.max(localCount, cloudCount) };
   },
 };
+
+// ─── CUSTOMERS & CREDIT LEDGER ───
+export const customerService = {
+  list: async (filters?: { includeInactive?: boolean; search?: string }) => {
+    if (window.electronAPI) {
+      return window.electronAPI.invoke('customers:list', filters || {});
+    }
+    return webApiInvoke('customers:list', filters || {});
+  },
+  getLedger: async (id: string) => {
+    if (window.electronAPI) {
+      return window.electronAPI.invoke('customers:getLedger', { id });
+    }
+    return webApiInvoke('customers:getLedger', { id });
+  },
+  create: (data: { id?: string; name: string; phone?: string; address?: string; notes?: string }) =>
+    persistToServer('customers:create', { ...data, id: data.id || newEntityId() }),
+  update: (data: { id: string; name?: string; phone?: string; address?: string; notes?: string; isActive?: number }) =>
+    persistToServer('customers:update', data),
+  recordPayment: (data: {
+    id?: string;
+    customerId: string;
+    amount: number;
+    notes?: string;
+    receivedBy?: string;
+    deviceId?: string;
+  }) => persistToServer('customers:recordPayment', { ...data, id: data.id || newEntityId() }),
+};

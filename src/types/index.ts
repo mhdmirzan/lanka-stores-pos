@@ -92,12 +92,16 @@ export interface Invoice {
   cashier_name?: string;
   cashier_username?: string;
   cashier_role?: string;
+  customer_id?: string | null;
+  customer_name?: string | null;
   subtotal: number;
   total_discount: number;
   total_amount: number;
-  payment_method: 'CASH' | 'CARD';
+  payment_method: 'CASH' | 'CARD' | 'CREDIT';
   cash_received: number | null;
   cash_change: number | null;
+  cash_amount?: number;
+  credit_amount?: number;
   status: 'COMPLETED' | 'CANCELLED';
   price_type?: 'RETAIL' | 'WHOLESALE';
   cancelled_by?: string;
@@ -170,6 +174,55 @@ export interface SystemSetting {
   setting_value: string;
   updated_at: string;
   updated_by: string | null;
+}
+
+export interface Customer {
+  id: string;
+  customer_number?: number | null;
+  name: string;
+  phone: string;
+  address?: string;
+  notes?: string;
+  is_active: number;
+  created_at?: string;
+  updated_at?: string;
+  version?: number;
+  bill_count?: number;
+  total_bill_amount?: number;
+  total_bill_cash?: number;
+  total_cash?: number;
+  total_credit_billed?: number;
+  total_repaid?: number;
+  credit_due?: number;
+}
+
+export interface CustomerBillSummary {
+  id: string;
+  invoice_number: string;
+  subtotal: number;
+  total_discount: number;
+  total_amount: number;
+  payment_method: 'CASH' | 'CARD' | 'CREDIT';
+  cash_received: number | null;
+  cash_change: number | null;
+  cash_amount: number;
+  credit_amount: number;
+  status: 'COMPLETED' | 'CANCELLED';
+  created_at: string;
+  cashier_name?: string;
+  cashier_username?: string;
+}
+
+export interface CustomerPayment {
+  id: string;
+  customer_id: string;
+  amount: number;
+  notes?: string;
+  received_by?: string | null;
+  received_by_name?: string;
+  received_by_username?: string;
+  device_id?: string | null;
+  created_at: string;
 }
 
 export interface AuditLog {

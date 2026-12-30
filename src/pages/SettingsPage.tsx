@@ -308,10 +308,10 @@ export default function SettingsPage() {
       />
 
       {/* Tabs */}
-      <div className="flex gap-1 shrink-0 py-1">
+      <div className="flex gap-1.5 shrink-0 py-1">
         <button
           onClick={() => setActiveTab('shop')}
-          className={`px-3 py-1.5 text-xs font-semibold rounded cursor-pointer transition-colors ${
+          className={`px-3.5 py-2 text-sm font-semibold rounded cursor-pointer transition-colors ${
             activeTab === 'shop'
               ? 'bg-[var(--pos-primary)] text-white font-bold'
               : 'text-[var(--pos-text-muted)] hover:text-[var(--pos-text)]'
@@ -320,11 +320,11 @@ export default function SettingsPage() {
           Store & Receipt
         </button>
 
-        {user?.role !== 'CASHIER' && (
+        {isSuperAdmin && (
           <>
             <button
               onClick={() => setActiveTab('system')}
-              className={`px-3 py-1.5 text-xs font-semibold rounded cursor-pointer transition-colors ${
+              className={`px-3.5 py-2 text-sm font-semibold rounded cursor-pointer transition-colors ${
                 activeTab === 'system'
                   ? 'bg-[var(--pos-primary)] text-white font-bold'
                   : 'text-[var(--pos-text-muted)] hover:text-[var(--pos-text)]'
@@ -333,19 +333,17 @@ export default function SettingsPage() {
               Hardware & Database
             </button>
 
-            {isSuperAdmin && (
-              <button
-                onClick={() => setActiveTab('audit')}
-                className={`px-3 py-1.5 text-xs font-semibold rounded cursor-pointer transition-colors flex items-center gap-1.5 ${
-                  activeTab === 'audit'
-                    ? 'bg-[var(--pos-primary)] text-white font-bold'
-                    : 'text-[var(--pos-text-muted)] hover:text-[var(--pos-text)]'
-                }`}
-              >
-                <span>Audit Trail</span>
-                <span className="text-[10px] font-mono opacity-80">({auditLogs.length})</span>
-              </button>
-            )}
+            <button
+              onClick={() => setActiveTab('audit')}
+              className={`px-3.5 py-2 text-sm font-semibold rounded cursor-pointer transition-colors flex items-center gap-1.5 ${
+                activeTab === 'audit'
+                  ? 'bg-[var(--pos-primary)] text-white font-bold'
+                  : 'text-[var(--pos-text-muted)] hover:text-[var(--pos-text)]'
+              }`}
+            >
+              <span>Audit Trail</span>
+              <span className="text-xs font-mono opacity-80">({auditLogs.length})</span>
+            </button>
           </>
         )}
       </div>
@@ -355,12 +353,12 @@ export default function SettingsPage() {
         {/* Tab 1: Store & Receipt Profile */}
         {activeTab === 'shop' && (
           <div className="grid grid-cols-12 gap-3 items-start">
-            <div className="col-span-7 pos-card p-4">
-              <div className="mb-4 pb-2 border-b border-[var(--pos-border)]">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--pos-text)]">
+            <div className="col-span-7 pos-card p-5">
+              <div className="mb-4 pb-2.5 border-b border-[var(--pos-border)]">
+                <h3 className="text-sm font-bold uppercase tracking-wider text-[var(--pos-text)]">
                   Store Details & Receipt Header
                 </h3>
-                <p className="text-[11px] text-[var(--pos-text-muted)] mt-1">
+                <p className="text-sm text-[var(--pos-text-muted)] mt-1">
                   Each shop sets its own store name here. Only Admin can change these details.
                 </p>
               </div>
@@ -390,7 +388,7 @@ export default function SettingsPage() {
                 />
 
                 <div>
-                  <label className="block text-xs font-medium text-[var(--pos-text)] mb-1">
+                  <label className="block text-sm font-semibold text-slate-700 tracking-wide mb-1">
                     Receipt Footer Note
                   </label>
                   <textarea
@@ -398,11 +396,11 @@ export default function SettingsPage() {
                     disabled={!canEditStore}
                     value={receiptFooter}
                     onChange={(e) => setReceiptFooter(e.target.value)}
-                    className="pos-input w-full py-1.5 px-3 text-xs"
+                    className="w-full px-3 py-2 text-base text-slate-900 bg-white border border-slate-300 rounded-lg transition-colors focus:outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600 disabled:bg-slate-100 disabled:text-slate-500"
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 pt-1">
+                <div className="grid grid-cols-1 gap-3 pt-1">
                   <Input
                     label="Invoice Prefix"
                     disabled={!canEditStore}
@@ -411,6 +409,7 @@ export default function SettingsPage() {
                     helperText={`Format: ${invoicePrefix}-000001`}
                     monospace
                   />
+                  {/* Temporarily hidden: Return Prefix
                   <Input
                     label="Return Prefix"
                     disabled={!canEditStore}
@@ -419,6 +418,7 @@ export default function SettingsPage() {
                     helperText={`Format: ${returnPrefix}-000001`}
                     monospace
                   />
+                  */}
                 </div>
 
                 <div className="pt-3 border-t border-[var(--pos-border)] flex justify-end">
@@ -497,8 +497,8 @@ export default function SettingsPage() {
           </div>
         )}
 
-        {/* Tab 2: Terminal Hardware & Database */}
-        {activeTab === 'system' && (
+        {/* Tab 2: Terminal Hardware & Database (Super Admin only) */}
+        {activeTab === 'system' && isSuperAdmin && (
           <div className="space-y-3 max-w-2xl">
             {isSuperAdmin && (
               <div className="pos-card p-4">

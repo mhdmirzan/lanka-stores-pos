@@ -197,6 +197,23 @@ export async function webApiInvoke(channel: string, payload?: any): Promise<any>
     case 'billDeletion:countUnseenAdmin':
       return fetchJson(`${url}/api/bill-deletions/unseen-count`);
 
+    // ─── CUSTOMERS & CREDIT LEDGER ───
+    case 'customers:list': {
+      const params = new URLSearchParams();
+      if (payload?.includeInactive) params.set('includeInactive', '1');
+      if (payload?.search) params.set('search', payload.search);
+      const qs = params.toString();
+      return fetchJson(`${url}/api/customers${qs ? `?${qs}` : ''}`);
+    }
+    case 'customers:getLedger':
+      return fetchJson(`${url}/api/customers/${encodeURIComponent(payload.id)}/ledger`);
+    case 'customers:create':
+      return fetchJson(`${url}/api/customers`, { method: 'POST', body: JSON.stringify(payload) });
+    case 'customers:update':
+      return fetchJson(`${url}/api/customers/${encodeURIComponent(payload.id)}`, { method: 'PUT', body: JSON.stringify(payload) });
+    case 'customers:recordPayment':
+      return fetchJson(`${url}/api/customers/${encodeURIComponent(payload.customerId)}/payments`, { method: 'POST', body: JSON.stringify(payload) });
+
     default:
       console.warn(`[Web API] Unhandled channel: ${channel}`);
       return { success: false, error: `Channel ${channel} not supported in web mode` };

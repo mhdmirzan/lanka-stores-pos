@@ -4,12 +4,13 @@ import { useAuth } from '../hooks/useAuth';
 import {
   productService,
   invoiceService,
+  customerService,
   settingsService,
   systemService,
   approvalService,
   billDeletionService,
 } from '../services/api';
-import type { Product, CartItem, Invoice, PriceVersion } from '../types';
+import type { Product, CartItem, Invoice, PriceVersion, Customer } from '../types';
 import {
   nextBillReference,
   formatDeletedItemLabel,
@@ -53,6 +54,8 @@ interface ParkedSale {
   subtotal: number;
   isWholesale?: boolean;
   approvedByName?: string;
+  customerId?: string | null;
+  customerName?: string | null;
 }
 
 type PriceVersionPrompt = {
@@ -205,8 +208,15 @@ export default function POSPage() {
   }, [parkedSales]);
   const [isParkedModalOpen, setIsParkedModalOpen] = useState(false);
 
+  // Regular Customers (search dropdown + Cash/Credit billing)
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
+  const [customerSearch, setCustomerSearch] = useState('');
+  const [customerDropdownOpen, setCustomerDropdownOpen] = useState(false);
+  const customerInputRef = useRef<HTMLInputElement>(null);
+
   // Payment state
-  const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'CARD'>('CASH');
+  const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'CARD' | 'CREDIT'>('CASH');
   const [cashReceived, setCashReceived] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -288,13 +298,14 @@ export default function POSPage() {
     }, 3500);
   };
 
-  // Load initial settings and products
+  // Load initial settings, products, and regular customers
   const loadInitialData = async () => {
     try {
-      const [sRes, dRes, pRes] = await Promise.all([
+      const [sRes, dRes, pRes, cRes] = await Promise.all([
         settingsService.get(),
         systemService.getDeviceId(),
         productService.list({ isActive: true }),
+        customerService.list().catch(() => ({ success: false, customers: [] })),
       ]);
 
       if (sRes.success && sRes.settings) {
@@ -304,6 +315,9 @@ export default function POSPage() {
       if (dRes.success) setDeviceId(dRes.deviceId);
       if (pRes.success && pRes.products) {
         setAllProducts(pRes.products.filter((p: Product) => p.is_active !== 0));
+      }
+      if (cRes?.success && Array.isArray(cRes.customers)) {
+        setCustomers(cRes.customers);
       }
     } catch (err: any) {
       console.error('Failed to load initial POS data', err);
@@ -1249,12 +1263,32 @@ export default function POSPage() {
   const totalAmount = Math.max(0, subtotal - totalDiscount);
 
   const numCashReceived = Math.round(parseFloat(cashReceived) || 0);
+  const creditCashPaid =
+    paymentMethod === 'CREDIT' ? Math.min(numCashReceived, totalAmount) : totalAmount;
+  const creditPortion =
+    paymentMethod === 'CREDIT' ? Math.max(0, totalAmount - creditCashPaid) : 0;
   const cashChange =
-    paymentMethod === 'CASH' && numCashReceived >= totalAmount
+    (paymentMethod === 'CASH' || paymentMethod === 'CREDIT') && numCashReceived >= totalAmount
       ? numCashReceived - totalAmount
       : 0;
   const isCashInsufficient =
     paymentMethod === 'CASH' && cart.length > 0 && numCashReceived < totalAmount;
+  const isCreditMissingCustomer =
+    paymentMethod === 'CREDIT' && cart.length > 0 && !selectedCustomer;
+
+  const filteredCustomers = useMemo(() => {
+    const q = customerSearch.trim().toLowerCase();
+    if (!q) return customers.slice(0, 30);
+    return customers
+      .filter(
+        (c) =>
+          String(c.customer_number ?? '') === q ||
+          String(c.customer_number ?? '').startsWith(q) ||
+          c.name.toLowerCase().includes(q) ||
+          (c.phone || '').toLowerCase().includes(q)
+      )
+      .slice(0, 30);
+  }, [customers, customerSearch]);
 
   // Cart operations
   const updateCartQuantity = (index: number, newQty: number) => {
@@ -1356,11 +1390,16 @@ export default function POSPage() {
       subtotal: totalAmount,
       isWholesale: isWholesaleApprovedForBill,
       approvedByName,
+      customerId: selectedCustomer?.id || null,
+      customerName: selectedCustomer?.name || null,
     };
     setParkedSales((prev) => [newParked, ...prev]);
     setCart([]);
     resetDraftBillReference();
     setCashReceived('');
+    setSelectedCustomer(null);
+    setCustomerSearch('');
+    setPaymentMethod('CASH');
     setIsWholesaleApprovedForBill(false);
     setApprovedByName('');
     setActivePriceType('RETAIL');
@@ -1375,6 +1414,14 @@ export default function POSPage() {
       }
     }
     setCart(parked.items);
+    if (parked.customerId) {
+      const found = customers.find((c) => c.id === parked.customerId) || null;
+      setSelectedCustomer(found);
+      setCustomerSearch(found?.name || parked.customerName || '');
+    } else {
+      setSelectedCustomer(null);
+      setCustomerSearch('');
+    }
     setIsWholesaleApprovedForBill(!!parked.isWholesale);
     setApprovedByName(parked.approvedByName || '');
     setActivePriceType(parked.isWholesale ? 'WHOLESALE' : 'RETAIL');
@@ -1484,10 +1531,20 @@ export default function POSPage() {
       }
     }
 
+    if (paymentMethod === 'CREDIT' && !selectedCustomer) {
+      playSound('error');
+      showStatus('Please select a customer for Credit billing', 'error');
+      customerInputRef.current?.focus();
+      setCustomerDropdownOpen(true);
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       const payload = {
         cashierId: user?.id,
+        customerId: selectedCustomer?.id || null,
+        customerName: selectedCustomer?.name || null,
         items: cart.map((item) =>
           item.isOtherItem
             ? {
@@ -1511,7 +1568,7 @@ export default function POSPage() {
               }
         ),
         paymentMethod,
-        cashReceived: paymentMethod === 'CASH' ? numCashReceived : null,
+        cashReceived: paymentMethod === 'CASH' || paymentMethod === 'CREDIT' ? numCashReceived : null,
         deviceId,
       };
 
@@ -1524,12 +1581,16 @@ export default function POSPage() {
           invoice_number: result.invoice.invoiceNumber,
           cashier_id: user?.id || '',
           cashier_name: cashierDisplayName(user),
+          customer_id: result.invoice.customerId ?? selectedCustomer?.id ?? null,
+          customer_name: result.invoice.customerName ?? selectedCustomer?.name ?? null,
           subtotal: result.invoice.subtotal,
           total_discount: result.invoice.totalDiscount,
           total_amount: result.invoice.totalAmount,
           payment_method: result.invoice.paymentMethod,
           cash_received: result.invoice.cashReceived,
           cash_change: result.invoice.cashChange,
+          cash_amount: result.invoice.cashAmount,
+          credit_amount: result.invoice.creditAmount,
           status: 'COMPLETED',
           price_type: isWholesaleApprovedForBill ? 'WHOLESALE' : 'RETAIL',
           sync_status: 'PENDING',
@@ -1558,6 +1619,9 @@ export default function POSPage() {
         setCart([]);
         resetDraftBillReference();
         setCashReceived('');
+        setSelectedCustomer(null);
+        setCustomerSearch('');
+        setPaymentMethod('CASH');
         setIsWholesaleApprovedForBill(false);
         setApprovedByName('');
         setActivePriceType('RETAIL');
@@ -1689,10 +1753,10 @@ export default function POSPage() {
         handleHoldSale();
       } else if (e.key === 'F8') {
         e.preventDefault();
-        setPaymentMethod((prev) => (prev === 'CASH' ? 'CARD' : 'CASH'));
+        setPaymentMethod((prev) => (prev === 'CASH' ? 'CREDIT' : 'CASH'));
       } else if (e.key === 'F9') {
         e.preventDefault();
-        if (cart.length > 0 && !isCashInsufficient && !isSubmitting) {
+        if (cart.length > 0 && !isCashInsufficient && !isCreditMissingCustomer && !isSubmitting) {
           handleCompleteSale();
         }
       } else if (e.key === 'Escape') {
@@ -1728,6 +1792,8 @@ export default function POSPage() {
     activeWholesalePrice,
     cart,
     isCashInsufficient,
+    isCreditMissingCustomer,
+    selectedCustomer,
     isSubmitting,
     totalAmount,
     paymentMethod,
@@ -1954,6 +2020,152 @@ export default function POSPage() {
                 placeholder="Search item name or code (← Group)..."
               />
             </div>
+
+            {/* Customer Search Dropdown (right side of item search, left of bill panel) */}
+            <div className="relative w-56 shrink-0">
+              {selectedCustomer ? (
+                <div className="h-[44px] px-3 rounded-lg border border-blue-400 bg-blue-50/70 flex items-center justify-between gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCustomerDropdownOpen((v) => !v);
+                    }}
+                    className="flex-1 min-w-0 text-left !min-h-0 cursor-pointer"
+                    title="Change customer"
+                  >
+                    <div className="text-sm font-bold text-blue-950 truncate leading-tight">
+                      {selectedCustomer.customer_number ? `#${selectedCustomer.customer_number} ` : ''}
+                      {selectedCustomer.name}
+                    </div>
+                    {Math.round(Number(selectedCustomer.credit_due || 0)) > 0 && (
+                      <div className="text-[11px] font-mono font-semibold text-rose-700 leading-tight">
+                        Due: Rs. {Math.round(Number(selectedCustomer.credit_due || 0)).toLocaleString('en-US')}
+                      </div>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedCustomer(null);
+                      setCustomerSearch('');
+                      setCustomerDropdownOpen(false);
+                      if (paymentMethod === 'CREDIT') setPaymentMethod('CASH');
+                      focusSearch();
+                    }}
+                    className="text-blue-700 hover:text-rose-600 font-bold text-sm px-1 !min-h-0 cursor-pointer shrink-0"
+                    title="Clear customer (Walk-in)"
+                    aria-label="Clear customer"
+                  >
+                    ✕
+                  </button>
+                </div>
+              ) : (
+                <input
+                  ref={customerInputRef}
+                  type="text"
+                  value={customerSearch}
+                  onFocus={() => setCustomerDropdownOpen(true)}
+                  onChange={(e) => {
+                    setCustomerSearch(e.target.value);
+                    setCustomerDropdownOpen(true);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      setCustomerDropdownOpen(false);
+                      focusSearch();
+                    } else if (e.key === 'Enter' && filteredCustomers.length > 0) {
+                      e.preventDefault();
+                      const picked = filteredCustomers[0];
+                      setSelectedCustomer(picked);
+                      setCustomerSearch(picked.name);
+                      setCustomerDropdownOpen(false);
+                      focusSearch();
+                    }
+                  }}
+                  placeholder="Customer (# / name)..."
+                  className="w-full h-[44px] px-3 text-base text-slate-900 bg-white border border-slate-300 rounded-lg transition-colors focus:outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600"
+                />
+              )}
+
+              {customerDropdownOpen && (
+                <>
+                  <button
+                    type="button"
+                    className="fixed inset-0 z-30 cursor-default !min-h-0"
+                    aria-label="Close customer dropdown"
+                    onClick={() => setCustomerDropdownOpen(false)}
+                  />
+                  <div className="absolute right-0 top-full mt-1 z-40 w-72 max-h-64 overflow-y-auto bg-white border border-slate-200 rounded-lg shadow-xl divide-y divide-slate-100">
+                    <div className="px-3 py-1.5 bg-[var(--pos-bg-subtle)] text-[11px] font-bold uppercase tracking-wider text-[var(--pos-text-muted)] flex justify-between items-center">
+                      <span>Regular Customers</span>
+                      {selectedCustomer && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedCustomer(null);
+                            setCustomerSearch('');
+                            setCustomerDropdownOpen(false);
+                            if (paymentMethod === 'CREDIT') setPaymentMethod('CASH');
+                          }}
+                          className="text-rose-600 hover:underline font-semibold normal-case cursor-pointer !min-h-0"
+                        >
+                          Walk-in
+                        </button>
+                      )}
+                    </div>
+                    {filteredCustomers.length === 0 ? (
+                      <div className="px-3 py-4 text-center text-sm text-[var(--pos-text-muted)]">
+                        {customers.length === 0
+                          ? 'No customers added yet (add in Customers menu).'
+                          : 'No matching customer found.'}
+                      </div>
+                    ) : (
+                      filteredCustomers.map((c) => {
+                        const due = Math.round(Number(c.credit_due || 0));
+                        const isPicked = selectedCustomer?.id === c.id;
+                        return (
+                          <button
+                            key={c.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedCustomer(c);
+                              setCustomerSearch(c.name);
+                              setCustomerDropdownOpen(false);
+                              focusSearch();
+                            }}
+                            className={`w-full px-3 py-2 text-left flex items-center justify-between gap-2 cursor-pointer transition-colors !min-h-0 ${
+                              isPicked ? 'bg-blue-50' : 'hover:bg-slate-50'
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <div className="text-base font-semibold text-[var(--pos-text)] truncate">
+                                {c.customer_number ? (
+                                  <span className="font-mono font-bold text-[var(--pos-accent)] mr-1.5">
+                                    #{c.customer_number}
+                                  </span>
+                                ) : null}
+                                {c.name}
+                              </div>
+                              {c.phone && (
+                                <div className="text-xs font-mono text-[var(--pos-text-muted)]">
+                                  {c.phone}
+                                </div>
+                              )}
+                            </div>
+                            {due > 0 && (
+                              <span className="text-xs font-mono font-bold text-rose-700 bg-rose-50 border border-rose-200 px-1.5 py-0.5 rounded shrink-0">
+                                Rs. {due.toLocaleString('en-US')}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+
             {isAdminOrSuper && cart.length > 0 && (
               <Button
                 variant="danger"
@@ -2387,11 +2599,44 @@ export default function POSPage() {
             </div>
           </div>
 
-          {/* PAYMENT PANEL — Left: 4 lines (Subtotal, Discount, Cash Received+Exact, Balance) | Right: Total Payable + Complete Sale */}
+          {/* PAYMENT PANEL — Left: Cash/Credit toggle + Subtotal, Discount, Balance/Credit, Cash Received+Exact | Right: Total Payable + Complete Sale */}
           <div className="pos-card p-2.5 shrink-0">
             <div className="grid grid-cols-[minmax(250px,1fr)_1.5fr] gap-2.5 items-stretch">
-              {/* Left column: 4 stacked lines (no boxes on Subtotal, Discount, Balance) */}
-              <div className="flex flex-col justify-between gap-2 min-w-0 px-0.5">
+              {/* Left column: Cash/Credit switch + 4 stacked lines */}
+              <div className="flex flex-col justify-between gap-1.5 min-w-0 px-0.5">
+                {/* Cash / Credit Toggle */}
+                <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-slate-100 border border-slate-200">
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMethod('CASH')}
+                    className={`!h-8 !min-h-0 !py-0 rounded-md text-sm font-bold cursor-pointer transition-colors ${
+                      paymentMethod === 'CASH'
+                        ? 'bg-slate-900 text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Cash
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPaymentMethod('CREDIT');
+                      if (!selectedCustomer) {
+                        showStatus('Select a customer for Credit billing', 'info');
+                        setCustomerDropdownOpen(true);
+                        customerInputRef.current?.focus();
+                      }
+                    }}
+                    className={`!h-8 !min-h-0 !py-0 rounded-md text-sm font-bold cursor-pointer transition-colors ${
+                      paymentMethod === 'CREDIT'
+                        ? 'bg-amber-600 text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Credit
+                  </button>
+                </div>
+
                 {/* Line 1: Subtotal */}
                 <div className="flex items-center justify-between gap-2 min-w-0">
                   <span className="text-base font-semibold text-black shrink-0">
@@ -2418,8 +2663,15 @@ export default function POSPage() {
                   </span>
                 </div>
 
-                {/* Line 3: Balance */}
-                {paymentMethod === 'CASH' && (
+                {/* Line 3: Balance (for Cash) or Credit Amount (for Credit) */}
+                {paymentMethod === 'CREDIT' ? (
+                  <div className="flex items-center justify-between gap-2 min-w-0">
+                    <span className="text-base font-semibold text-black shrink-0">Credit</span>
+                    <span className="font-mono text-base font-bold text-amber-700 whitespace-nowrap">
+                      Rs. {Math.round(creditPortion).toLocaleString('en-US', { maximumFractionDigits: 0 })}
+                    </span>
+                  </div>
+                ) : (
                   <div className="flex items-center justify-between gap-2 min-w-0">
                     <span className="text-base font-semibold text-black shrink-0">Balance</span>
                     <span
@@ -2439,13 +2691,13 @@ export default function POSPage() {
                   </div>
                 )}
 
-                {/* Line 4: Cash Received + Exact */}
-                {paymentMethod === 'CASH' && (
+                {/* Line 4: Cash Received + Exact (optional partial cash when Credit) */}
+                {(paymentMethod === 'CASH' || paymentMethod === 'CREDIT') && (
                   <div className="flex items-stretch gap-1.5 min-w-0">
                     <div className="relative flex-1 min-w-0">
                       {!cashReceived && (
                         <span className="absolute left-3 top-1/2 -translate-y-1/2 text-base font-normal text-slate-400 pointer-events-none select-none truncate max-w-[calc(100%-0.75rem)]">
-                          Cash received
+                          {paymentMethod === 'CREDIT' ? 'Cash paid (opt)' : 'Cash received'}
                         </span>
                       )}
                       <input
@@ -2498,15 +2750,19 @@ export default function POSPage() {
                 </div>
 
                 <Button
-                  variant="success"
+                  variant={paymentMethod === 'CREDIT' ? 'primary' : 'success'}
                   size="lg"
                   fullWidth
-                  disabled={cart.length === 0 || isCashInsufficient || isSubmitting}
+                  disabled={cart.length === 0 || isCashInsufficient || isCreditMissingCustomer || isSubmitting}
                   onClick={handleCompleteSale}
                   shortcut="F9"
                   className="py-3 text-base font-bold shrink-0"
                 >
-                  {isSubmitting ? 'Processing Sale...' : 'Complete Sale'}
+                  {isSubmitting
+                    ? 'Processing Sale...'
+                    : paymentMethod === 'CREDIT'
+                      ? 'Complete Credit Sale'
+                      : 'Complete Sale'}
                 </Button>
               </div>
             </div>

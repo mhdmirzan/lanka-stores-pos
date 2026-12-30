@@ -151,6 +151,14 @@ function buildPrintHtml(receiptBody) {
       overflow: visible !important; height: auto !important; max-height: none !important;
     }
     #printable-receipt *, .rcpt * { box-sizing: border-box !important; max-width: 100% !important; }
+    .rcpt-logo {
+      display: block !important; width: 100% !important; text-align: center !important;
+      margin: 0 0 4px !important;
+    }
+    .rcpt-logo svg {
+      width: 48px !important; height: 48px !important;
+      display: inline-block !important; vertical-align: middle !important;
+    }
     .rcpt-shop {
       display: block !important; width: 100% !important; text-align: center !important;
       font-family: "Times New Roman", Times, serif !important;
